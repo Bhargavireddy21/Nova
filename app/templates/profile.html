@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Welcome' if welcome else 'Profile' }} · Job Hunt{% endblock %}
+{% block title %}{{ 'Welcome' if welcome else 'Profile' }} · Nova{% endblock %}
 {% block content %}
 <section class="card profile">
   {% if welcome %}
@@ -142,7 +142,7 @@
   <ol class="steps">
     <li><a class="button secondary small-btn" href="/extension.zip">Download the extension</a> and unzip it.</li>
     <li>In Chrome open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong> (top right), click
-      <strong>Load unpacked</strong> and choose the <code>job-hunt-extension</code> folder.</li>
+      <strong>Load unpacked</strong> and choose the <code>nova-extension</code> folder.</li>
     <li>Pin it (puzzle icon → pin), click it, and paste a connection code.
       <form method="post" action="/extension/connect" class="inline"><button class="small-btn">Get a connection code</button></form></li>
   </ol>

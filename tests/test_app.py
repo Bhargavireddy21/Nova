@@ -100,5 +100,5 @@ def test_extension_zip_has_manifest_and_server_address(client):
     r = client.get("/extension.zip")
     z = zipfile.ZipFile(io.BytesIO(r.content))
     names = z.namelist()
-    assert "job-hunt-extension/manifest.json" in names and "job-hunt-extension/content.js" in names
-    assert json.loads(z.read("job-hunt-extension/server.json"))["app_url"].startswith("http")
+    assert "nova-extension/manifest.json" in names and "nova-extension/content.js" in names
+    assert json.loads(z.read("nova-extension/server.json"))["app_url"].startswith("http")

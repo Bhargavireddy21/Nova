@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Job Hunt{% endblock %}</title>
+  <title>{% block title %}Nova{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -15,7 +15,7 @@
   {% block shell %}
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/">{{ logo() }}<span>Job Hunt</span></a>
+      <a class="brand" href="/">{{ logo() }}<span>Nova</span></a>
       {% if user %}
       <nav class="mainnav">
         {% set path = request.url.path %}
@@ -35,7 +35,7 @@
     {% if flash %}<div class="flash" role="status">{{ flash }}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="footer">Job Hunt · your applications are private to your account</footer>
+  <footer class="footer">Nova · your applications are private to your account</footer>
   {% endblock %}
 </body>
 </html>

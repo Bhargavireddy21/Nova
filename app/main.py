@@ -51,7 +51,7 @@ async def lifespan(_app: FastAPI):
     scheduler.stop()
 
 
-app = FastAPI(title="Job Hunt", lifespan=lifespan)
+app = FastAPI(title="Nova", lifespan=lifespan)
 app.add_middleware(
     SessionMiddleware,
     secret_key=config.SECRET_KEY,
@@ -439,12 +439,12 @@ def extension_zip():
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for path in sorted(EXTENSION_DIR.rglob("*")):
             if path.is_file():
-                z.write(path, Path("job-hunt-extension") / path.relative_to(EXTENSION_DIR))
-        z.writestr("job-hunt-extension/server.json", json.dumps({"app_url": config.BASE_URL}))
+                z.write(path, Path("nova-extension") / path.relative_to(EXTENSION_DIR))
+        z.writestr("nova-extension/server.json", json.dumps({"app_url": config.BASE_URL}))
     return Response(
         buf.getvalue(),
         media_type="application/zip",
-        headers={"Content-Disposition": 'attachment; filename="job-hunt-extension.zip"'},
+        headers={"Content-Disposition": 'attachment; filename="nova-extension.zip"'},
     )
 
 

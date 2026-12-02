@@ -1,4 +1,6 @@
-# Job Hunt
+# Nova
+
+**Apply anywhere. Nova remembers everything.**
 
 A web app plus a Chrome extension that records the jobs you apply to, so you don't have to type anything in. Each
 person signs up with their own account, which lets friends share one deployment and keep their records private.
@@ -48,7 +50,7 @@ Open http://127.0.0.1:8000 and sign up.
 
 1. In the app, go to **Profile → Chrome extension** and click **Download the extension**. Unzip it.
 2. In Chrome, open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked** and choose
-   the `job-hunt-extension` folder.
+   the `nova-extension` folder.
 3. Pin it (puzzle icon → pin). Back on the Profile page, click **Get a connection code**, copy it, then click the
    extension and paste it.
 

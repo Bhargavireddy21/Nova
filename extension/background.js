@@ -45,7 +45,7 @@ function localDate() {
 
 async function api(path, options = {}) {
   const { appUrl, token } = await getSettings();
-  if (!token) throw new Error("Not connected. Click the Job Hunt icon and paste your connection code.");
+  if (!token) throw new Error("Not connected. Click the Nova icon and paste your connection code.");
   let r;
   try {
     r = await fetch(appUrl + path, {
@@ -53,13 +53,13 @@ async function api(path, options = {}) {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(options.headers || {}) },
     });
   } catch (_) {
-    throw new Error(`Can't reach Job Hunt at ${appUrl}. Is it running?`);
+    throw new Error(`Can't reach Nova at ${appUrl}. Is it running?`);
   }
   let data = null;
   try { data = await r.json(); } catch (_) { /* empty body */ }
   if (!r.ok) {
     const detail = data && (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
-    throw new Error(detail || `Job Hunt returned an error (HTTP ${r.status}).`);
+    throw new Error(detail || `Nova returned an error (HTTP ${r.status}).`);
   }
   return data;
 }
@@ -141,7 +141,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         let job = msg.job;
         const seen = tab.seen && Date.now() - tab.seen.at < JOB_MEMORY_MS ? tab.seen.job : null;
         if (seen && (!job || job.confidence === "generic" || job.url === seen.url)) job = seen;
-        if (!job) return { ok: false, error: "Couldn't tell which job this was. Click the Job Hunt icon to record it." };
+        if (!job) return { ok: false, error: "Couldn't tell which job this was. Click the Nova icon to record it." };
         try {
           return { ok: true, result: await recordApplication({ job, tabId }) };
         } catch (e) {

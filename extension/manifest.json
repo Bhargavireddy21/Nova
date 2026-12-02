@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "Job Hunt – Application Recorder",
-  "short_name": "Job Hunt",
+  "name": "Nova – Application Recorder",
+  "short_name": "Nova",
   "version": "1.0.0",
-  "description": "Records every job you apply to (role, company, description and the resume you sent) in your Job Hunt tracker.",
+  "description": "Records every job you apply to (role, company, description and the resume you sent) in your Nova tracker.",
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Job Hunt",
+    "default_title": "Nova",
     "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" }
   },
   "background": { "service_worker": "background.js" },

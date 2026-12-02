@@ -125,7 +125,7 @@
     const body = document.createElement("div");
     body.style.cssText = "color:#475569;font-size:13px";
     if (error) {
-      title.textContent = "Job Hunt couldn't record this application";
+      title.textContent = "Nova couldn't record this application";
       body.textContent = error;
     } else {
       title.textContent = (result.created ? "✓ Application recorded" : "✓ Already in your tracker");

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from . import config, email_rules, gmail
 from .db import Application, EmailEvent, GmailAccount, SessionLocal, User
 
-log = logging.getLogger("jobhunt.sync")
+log = logging.getLogger("nova.sync")
 FIRST_SYNC_DAYS = 30
 _lock = threading.Lock()
 
@@ -97,7 +97,7 @@ def notify_by_email(user: User, events: list[EmailEvent], apps: dict[int, Applic
         if a:
             lines.append(f"- {a.title} at {a.company}: {e.old_status} -> {e.new_status}\n  Email: \"{e.subject}\"")
     msg = EmailMessage()
-    msg["Subject"] = f"Job Hunt: {len(lines)} application update{'s' if len(lines) != 1 else ''}"
+    msg["Subject"] = f"Nova: {len(lines)} application update{'s' if len(lines) != 1 else ''}"
     msg["From"] = config.MAIL_FROM
     msg["To"] = user.email
     msg.set_content(

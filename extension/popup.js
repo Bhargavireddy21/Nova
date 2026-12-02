@@ -102,7 +102,7 @@ async function init() {
 
   const me = await bg({ type: "api", path: `/api/me?local_date=${new Date().toLocaleDateString("en-CA")}` });
   if (!me || !me.ok) {
-    $("noJob").textContent = (me && me.error) || "Can't reach Job Hunt.";
+    $("noJob").textContent = (me && me.error) || "Can't reach Nova.";
     show("noJob");
     show("jobForm", false);
     return;
