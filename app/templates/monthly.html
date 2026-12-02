@@ -41,7 +41,7 @@
 <section class="card">
   <div class="card-head">
     <h2>Day by day</h2>
-    <span class="muted small">Click a day to see what you applied to</span>
+    <span class="muted small">Click a date to see its applications and the files you sent</span>
   </div>
   <div class="calendar" role="grid" aria-label="Applications per day in {{ first.strftime('%B %Y') }}" style="margin-top: 14px">
     {% for name in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] %}<div class="cal-head" role="columnheader">{{ name }}</div>{% endfor %}
@@ -49,8 +49,9 @@
       {% if c is none %}<div class="cal-day blank" aria-hidden="true"></div>
       {% elif c.future %}<div class="cal-day future"><span class="cal-num">{{ c.day.day }}</span></div>
       {% else %}
-      <a class="cal-day l{{ c.level }}{{ ' zero' if not c.count }}{{ ' goal' if c.goal }}{{ ' today' if c.today }}"
-         href="/tracker?day={{ c.day.isoformat() }}"
+      <a class="cal-day l{{ c.level }}{{ ' zero' if not c.count }}{{ ' goal' if c.goal }}{{ ' today' if c.today }}{{ ' selected' if c.day == picked }}"
+         href="/monthly?month={{ first.strftime('%Y-%m') }}&amp;day={{ c.day.isoformat() }}#day"
+         {% if c.day == picked %}aria-current="date"{% endif %}
          title="{{ c.day.strftime('%A, %B %d') }}: {{ c.count }} application{{ 's' if c.count != 1 }}{{ ' · goal reached' if c.goal }}"
          aria-label="{{ c.day.strftime('%A, %B %d') }}: {{ c.count }} application{{ 's' if c.count != 1 }}">
         <span class="cal-num">{{ c.day.day }}</span><span class="cal-count">{{ c.count if c.count else '·' }}</span>
@@ -64,6 +65,56 @@
     <span><i class="l2"></i>half way or more</span>
     <span><i class="l3"></i>goal reached ★</span>
   </div>
+</section>
+
+<section class="card day-panel" id="day" aria-live="polite">
+  {% if picked %}
+  <div class="card-head">
+    <div>
+      <h2>{{ 'Today' if picked == today else picked.strftime('%A') }}, {{ picked.strftime('%B %d, %Y') }}</h2>
+      <p class="muted small" style="margin: 4px 0 0">{{ day_items|length }} application{{ 's' if day_items|length != 1 }}{% if day_items|length >= goal %} · daily goal reached ★{% endif %}</p>
+    </div>
+    {% if day_items %}<a class="button secondary small-btn" href="/tracker?day={{ picked.isoformat() }}">Edit on Applications page →</a>{% endif %}
+  </div>
+
+  {% if day_items %}
+  <h3>Files sent</h3>
+  <ul class="day-files">
+    {% for f in day_files %}
+    <li><a class="file-chip" href="/resumes/{{ f.resume.id }}" target="_blank" rel="noopener" title="Open or download this resume">
+      <span aria-hidden="true">📄</span><span class="file-name">{{ f.resume.filename }}</span>
+      <span class="file-count">{{ f.count }} application{{ 's' if f.count != 1 }}</span></a></li>
+    {% endfor %}
+    {% if no_file %}<li class="file-chip none"><span aria-hidden="true">—</span><span class="file-name">No resume recorded</span><span class="file-count">{{ no_file }}</span></li>{% endif %}
+  </ul>
+
+  <h3>Applications</h3>
+  <ul class="day-apps">
+    {% for a in day_items %}
+    <li>
+      <div class="day-app-main">
+        <strong>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer" title="Open the job posting">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</strong>
+        <span class="muted small">{{ [a.company, a.location, a.salary]|select|join(' · ') or '–' }}</span>
+        <span class="small day-app-file">
+          {% if a.resume_id and resumes.get(a.resume_id) %}<a href="/resumes/{{ a.resume_id }}" target="_blank" rel="noopener">📄 {{ resumes[a.resume_id].filename }}</a>
+          {% else %}<span class="muted">No resume recorded</span>{% endif %}
+          {% if a.applied_at %}{% set t = a.applied_at|localtime(profile.timezone, '%I:%M %p') %}<span class="muted"> · {{ t[1:] if t.startswith('0') else t }}</span>{% endif %}
+          {% if a.source %}<span class="muted"> · {{ a.source }}</span>{% endif %}
+        </span>
+      </div>
+      <div class="day-app-side">
+        <span class="badge status-{{ a.status|lower }}">{{ a.status }}</span>
+        <a class="small" href="/applications/{{ a.id }}">Details</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted" style="margin: 12px 0 0">No applications on this day.</p>
+  {% endif %}
+  {% else %}
+  <p class="muted" style="margin: 0">👆 Click a date in the calendar to see the applications and resume files from that day.</p>
+  {% endif %}
 </section>
 
 <section class="card">

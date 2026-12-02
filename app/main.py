@@ -766,6 +766,7 @@ def parse_month(value: str) -> date | None:
 def monthly(
     request: Request,
     month: str = "",
+    day: str = "",
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
@@ -774,7 +775,10 @@ def monthly(
         return redirect("/profile?welcome=1")
     today = api.user_today(profile)
     this_month = month_start(today)
-    first = parse_month(month) or this_month
+    picked = parse_date(day)
+    if picked and picked > today:
+        picked = None
+    first = parse_month(month) or (month_start(picked) if picked else this_month)
     first = min(first, this_month)  # nothing to show in the future
     nxt = add_months(first, 1)
     goal = max(1, profile.daily_goal or 1)
@@ -806,6 +810,16 @@ def monthly(
     prev_total = per_month.get(add_months(first, -1), 0)
     statuses = Counter(a.status for a in in_month)
 
+    # The day someone clicked (today by default in the current month): its applications and the files sent.
+    if picked is None or month_start(picked) != first:
+        picked = today if first == this_month else None
+    day_items = sorted((a for a in in_month if a.applied_on == picked),
+                       key=lambda a: a.applied_at or a.created_at, reverse=True) if picked else []
+    resumes = {r.id: r for r in user_resumes(db, user.id)}
+    files = Counter(a.resume_id for a in day_items if a.resume_id in resumes)
+    day_files = [{"resume": resumes[rid], "count": n} for rid, n in files.most_common()]
+    no_file = sum(1 for a in day_items if a.resume_id not in resumes)
+
     # The 12 months ending with the one shown.
     history = [{"month": add_months(first, -i), "count": per_month.get(add_months(first, -i), 0)} for i in range(11, -1, -1)]
     history_max = max([h["count"] for h in history] + [1])
@@ -825,6 +839,11 @@ def monthly(
         total=total,
         prev_total=prev_total,
         prev_label=add_months(first, -1).strftime("%B"),
+        picked=picked,
+        day_items=day_items,
+        day_files=day_files,
+        no_file=no_file,
+        resumes=resumes,
         elapsed=elapsed,
         active=active,
         goal_days=sum(1 for c in cells if c and c["goal"]),

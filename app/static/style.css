@@ -671,3 +671,27 @@ a.cal-day:hover { border-color: var(--accent); text-decoration: none; }
 .tile-link:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-1px); }
 .tile-today .today-note { color: rgba(255, 255, 255, .75); }
 [id] { scroll-margin-top: 76px; }
+
+/* ---------- monthly: the clicked day ---------- */
+.cal-day.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 6px 18px rgba(0, 0, 0, .18); }
+.day-panel h3 { margin: 18px 0 8px; }
+.day-files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.file-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; max-width: 100%;
+  border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-size: .88rem;
+}
+a.file-chip:hover { border-color: var(--accent); text-decoration: none; }
+.file-chip .file-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.file-chip .file-count { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.file-chip.none { border-style: dashed; color: var(--muted); }
+:where(html[data-theme="dark"]) a.file-chip { color: var(--text); }
+.day-apps { list-style: none; margin: 0; padding: 0; }
+.day-apps li { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+.day-apps li:first-child { border-top: 0; padding-top: 4px; }
+.day-app-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.day-app-main strong a { color: var(--text); }
+:where(html[data-theme="dark"]) .day-app-main strong a { color: var(--text); }
+.day-app-main strong a:hover { color: var(--accent); }
+.day-app-file { overflow-wrap: anywhere; }
+.day-app-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+@media (max-width: 560px) { .day-apps li { flex-direction: column; } .day-app-side { flex-direction: row; align-items: center; } }
