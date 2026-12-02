@@ -119,3 +119,22 @@ def test_user_guide_page_and_dashboard_card(client):
     assert "Getting started with Nova" not in page and "Read the user guide" in page
     client.post("/guide/show")
     assert "Getting started with Nova" in client.get("/dashboard").text
+
+
+def test_desktop_app_manifest_service_worker_and_offline_page(client):
+    m = client.get("/manifest.webmanifest")
+    assert m.status_code == 200 and m.headers["content-type"].startswith("application/manifest+json")
+    data = m.json()
+    assert data["display"] == "standalone" and data["short_name"] == "Nova"
+    assert {i["sizes"] for i in data["icons"]} >= {"192x192", "512x512"}
+    for icon in data["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200 and "javascript" in sw.headers["content-type"] and "/offline" in sw.text
+    assert "You're offline" in client.get("/offline").text
+
+    signup(client, "app@example.com")
+    page = client.get("/dashboard").text
+    assert 'rel="manifest"' in page and "data-install" in page
+    assert 'id="desktop-app"' in client.get("/profile").text

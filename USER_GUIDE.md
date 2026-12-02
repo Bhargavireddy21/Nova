@@ -18,7 +18,8 @@ This guide covers everything from creating your account to fixing problems. If y
    Chrome (step-by-step below).
 3. **Connect it:** click **Get a connection code** on the Profile page, copy the code, click the Nova icon in Chrome
    and paste it.
-4. **Apply for jobs as you normally do.** After each application you'll see *"✓ Application recorded"* in the
+4. *(Optional)* Click **⬇ Install app** at the top of Nova to get it as a desktop app on Windows or Mac.
+5. **Apply for jobs as you normally do.** After each application you'll see *"✓ Application recorded"* in the
    bottom-right corner of the page, and it appears on your dashboard.
 
 ---
@@ -262,6 +263,41 @@ Click the **💬 Feedback** button in the bottom-right corner of any Nova page.
 3. Write your message. For a problem, include the job site and what you expected to happen.
 4. Click **Send feedback**. It goes straight to the people who run your Nova site.
 
+## 12. Install Nova as a desktop app (Windows and Mac)
+
+Nova can run like a normal app on your computer: in its own window with no address bar or tabs, with an icon in the
+Start menu and taskbar (Windows) or Launchpad and Dock (Mac). It's the same Nova, with the same account and data, and
+it updates itself automatically. Nothing extra to download.
+
+**Chrome or Edge (Windows and Mac)**
+
+1. Open your Nova site and log in.
+2. Click **⬇ Install app** at the top of the page, or the install icon at the right end of the address bar.
+   (Chrome menu: **⋮ → Cast, save and share → Install page as app…**. Edge menu: **⋯ → Apps → Install this site as
+   an app**.)
+3. Click **Install**. Nova opens in its own window.
+
+| Windows | Mac |
+|---|---|
+| ![Windows: click the install icon in Chrome's address bar, then Install](app/static/guide/install-windows.svg) | ![Mac: click the install icon in Chrome's address bar, then Install](app/static/guide/install-mac.svg) |
+| ![Windows: Nova in its own window with its icon on the taskbar](app/static/guide/app-windows.svg) | ![Mac: Nova in its own window with its icon in the Dock](app/static/guide/app-mac.svg) |
+
+**Safari on Mac (macOS Sonoma or later):** open your Nova site, choose **File → Add to Dock…** and click **Add**.
+
+**Opening it later**
+- **Windows:** Start menu → **Nova**. To keep it handy, right-click the taskbar icon while it's open and choose **Pin to
+  taskbar**.
+- **Mac:** Launchpad or the **Applications** folder → **Nova**. To keep it in the Dock, right-click its Dock icon and
+  choose **Options → Keep in Dock**.
+- Right-click the icon for shortcuts to **Today's applications**, **To-do list** and the **User guide**.
+
+**Good to know**
+- Keep the **Chrome extension** installed. You still apply for jobs in normal Chrome tabs, where the extension records
+  them, and they appear in the app straight away.
+- Links to job postings open in your normal browser.
+- To uninstall: in the Nova window, open the **⋮** (or **⋯**) menu at the top right and choose **Uninstall Nova**.
+  On a Mac you can also drag Nova from **Applications** to the Bin. Your data stays in your account.
+
 ---
 
 ## Troubleshooting
@@ -319,6 +355,10 @@ the job site tab.
 **The end-of-day reminder never shows up.**
 See *Not seeing the reminder?* in section 9. Also check the reminder time under **Profile → End-of-day reminder**.
 If you just updated the extension, click its reload ↻ button on `chrome://extensions` once.
+
+**I don't see "Install app".**
+The button appears only in Chrome and Edge, and not when Nova is already installed. Try the browser menu instead
+(section 12). On a Mac with Safari, use **File → Add to Dock…**. Firefox can't install web apps.
 
 **How do I update the extension?**
 When the site owner announces a new version, click **Download the extension** again, unzip it, and replace the

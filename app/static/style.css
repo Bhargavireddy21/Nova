@@ -480,3 +480,19 @@ a.bar-col:hover { text-decoration: none; }
 .guide td img { margin: 2px 0; }
 .guide table td { width: 50%; }
 .guide > p > img { max-width: 640px; margin: 12px 0; }
+
+/* ---------- desktop app ---------- */
+.install-btn { margin-left: auto; padding: 7px 13px; font-size: .85rem; background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.28); color: #fff; box-shadow: none; }
+.install-btn:hover { background: rgba(255,255,255,.22); }
+.install-btn:not([hidden]) + form.account { margin-left: 12px; }
+[hidden] { display: none !important; }
+.when-app, .app-installed-note { display: none; }
+html.in-app .when-app { display: block; }
+html.in-app .when-browser { display: none; }
+html.app-installed .app-installed-note { display: block; }
+.ok-note, .app-installed-note { color: var(--offer); font-weight: 600; margin: 8px 0 0; }
+.offline-card { max-width: 460px; margin: 60px auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.offline-card img { border-radius: 16px; }
+.offline-card p { margin: 0 0 6px; }
+@media (max-width: 760px) { .install-btn { display: none; } }

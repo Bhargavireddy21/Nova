@@ -8,6 +8,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b1f3a">
+  <meta name="application-name" content="Nova">
+  <meta name="apple-mobile-web-app-title" content="Nova">
+  <link rel="apple-touch-icon" href="/static/app/apple-touch-icon.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Cpath d='M11 11V9.5A1.5 1.5 0 0 1 12.5 8h7A1.5 1.5 0 0 1 21 9.5V11h3a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V12a1 1 0 0 1 1-1h3Zm2 0h6V10h-6v1Z' fill='white'/%3E%3C/svg%3E">
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -26,6 +31,8 @@
         <a href="/guide" class="{{ 'active' if path == '/guide' }}">Guide</a>
         {% if is_admin %}<a href="/admin/feedback" class="{{ 'active' if path.startswith('/admin') }}">Feedback</a>{% endif %}
       </nav>
+      <button type="button" class="install-btn" data-install hidden title="Install Nova as an app on this computer">
+        <span aria-hidden="true">⬇</span> Install app</button>
       <form method="post" action="/logout" class="inline account">
         <span class="avatar" title="{{ user.email }}">{{ user.email[0]|upper }}</span>
         <button class="link" type="submit">Log out</button>
@@ -76,5 +83,37 @@
   </dialog>
   {% endif %}
   {% endblock %}
+  <script>
+    // Desktop app: register the service worker and show "Install app" when the browser offers it.
+    if ("serviceWorker" in navigator) {
+      addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+    }
+    (() => {
+      const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+      document.documentElement.classList.toggle("in-app", !!standalone);
+      let prompt = null;
+      const buttons = () => document.querySelectorAll("[data-install]");
+      addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        prompt = e;
+        buttons().forEach((b) => (b.hidden = false));
+        document.documentElement.classList.add("can-install");
+      });
+      addEventListener("appinstalled", () => {
+        prompt = null;
+        buttons().forEach((b) => (b.hidden = true));
+        document.documentElement.classList.remove("can-install");
+        document.documentElement.classList.add("app-installed");
+      });
+      document.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-install]");
+        if (!b || !prompt) return;
+        prompt.prompt();
+        await prompt.userChoice.catch(() => null);
+        prompt = null;
+        buttons().forEach((x) => (x.hidden = true));
+      });
+    })();
+  </script>
 </body>
 </html>

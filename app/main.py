@@ -15,7 +15,7 @@ import bcrypt
 import markdown
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
@@ -692,6 +692,48 @@ def resolve_feedback(item_id: int, user: User = Depends(admin_user), db: Session
     item.resolved = not item.resolved
     db.commit()
     return redirect("/admin/feedback")
+
+
+# ---------- desktop app (installable web app) ----------
+
+WEB_MANIFEST = {
+    "id": "/",
+    "name": "Nova – job application tracker",
+    "short_name": "Nova",
+    "description": "Every job you apply to, recorded automatically with the resume you sent. Daily goals, to-dos and reminders.",
+    "start_url": "/dashboard?source=app",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#f4f6fa",
+    "theme_color": "#0b1f3a",
+    "categories": ["productivity", "business"],
+    "icons": [
+        {"src": "/static/app/icon-192.png", "sizes": "192x192", "type": "image/png"},
+        {"src": "/static/app/icon-512.png", "sizes": "512x512", "type": "image/png"},
+        {"src": "/static/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    ],
+    "shortcuts": [
+        {"name": "Today's applications", "url": "/tracker", "icons": [{"src": "/static/app/icon-192.png", "sizes": "192x192"}]},
+        {"name": "To-do list", "url": "/dashboard#todo", "icons": [{"src": "/static/app/icon-192.png", "sizes": "192x192"}]},
+        {"name": "User guide", "url": "/guide", "icons": [{"src": "/static/app/icon-192.png", "sizes": "192x192"}]},
+    ],
+}
+
+
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    return JSONResponse(WEB_MANIFEST, media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    # Served from the root so it can control every page of the app.
+    return FileResponse(BASE / "static" / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/offline")
+def offline(request: Request):
+    return render(request, "offline.html")
 
 
 # ---------- user guide ----------
