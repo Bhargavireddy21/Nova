@@ -113,6 +113,8 @@
     <div class="progress" role="progressbar" aria-label="Today's goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ goal_pct }}"><span style="width: {{ goal_pct }}%"></span></div>
   </div>
   <div class="tile card"><span class="tile-label">Last 7 days</span><span class="tile-value">{{ this_week }}</span></div>
+  <a class="tile card tile-link" href="/monthly" title="See every day of this month"><span class="tile-label">This month</span>
+    <span class="tile-value">{{ this_month }}</span><span class="tile-note muted">{{ today.strftime('%B') }} · see calendar →</span></a>
   <div class="tile card"><span class="tile-label">Day streak</span><span class="tile-value">{{ streak }}{{ ' 🔥' if streak >= 3 }}</span></div>
   <div class="tile card"><span class="tile-label">Total applied</span><span class="tile-value">{{ applied_count }}</span></div>
   <div class="tile card"><span class="tile-label">Interviews</span><span class="tile-value">{{ interviews }}</span></div>

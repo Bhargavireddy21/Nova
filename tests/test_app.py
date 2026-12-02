@@ -121,24 +121,14 @@ def test_user_guide_page_and_dashboard_card(client):
     assert "Getting started with Nova" in client.get("/dashboard").text
 
 
-def test_desktop_app_manifest_service_worker_and_offline_page(client):
-    m = client.get("/manifest.webmanifest")
-    assert m.status_code == 200 and m.headers["content-type"].startswith("application/manifest+json")
-    data = m.json()
-    assert data["display"] == "standalone" and data["short_name"] == "Nova"
-    assert {i["sizes"] for i in data["icons"]} >= {"192x192", "512x512"}
-    for icon in data["icons"]:
-        assert client.get(icon["src"]).status_code == 200
-
-    sw = client.get("/sw.js")
-    assert sw.status_code == 200 and "javascript" in sw.headers["content-type"] and "/offline" in sw.text
-    assert "You're offline" in client.get("/offline").text
-
+def test_desktop_app_is_switched_off(client):
+    assert client.get("/manifest.webmanifest").status_code == 404
+    assert client.get("/sw.js").status_code == 404
     signup(client, "app@example.com")
     page = client.get("/dashboard").text
-    assert 'rel="manifest"' in page and "data-install" in page
-    assert 'id="desktop-app"' in client.get("/profile").text
-
+    assert 'rel="manifest"' not in page and "data-install" not in page
+    assert 'id="desktop-app"' not in client.get("/profile").text
+    assert "desktop app" not in client.get("/guide").text.lower()
 
 def test_welcome_page_is_the_front_door(client):
     r = client.get("/", follow_redirects=False)

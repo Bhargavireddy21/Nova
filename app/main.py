@@ -15,7 +15,7 @@ import bcrypt
 import markdown
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
@@ -47,6 +47,8 @@ BASE = Path(__file__).parent
 EXTENSION_DIR = BASE.parent / "extension"
 TIMEZONES = available_timezones()
 GUIDE_COOKIE = "nova_guide"
+THEME_COOKIE = "nova_theme"
+THEMES = ("light", "dark", "auto")  # Day, Night, match the computer
 
 
 def _load_guide() -> tuple[str, str]:
@@ -124,8 +126,13 @@ def render(request: Request, name: str, user: User | None = None, **ctx):
                 select(func.count()).select_from(EmailEvent).where(EmailEvent.user_id == user.id, EmailEvent.seen.is_(False))
             ) or 0
     ctx.update(user=user, flash=request.session.pop("flash", None), statuses=STATUSES, alerts=alerts,
-               is_admin=is_admin(user), feedback_kinds=FEEDBACK_KINDS)
+               is_admin=is_admin(user), feedback_kinds=FEEDBACK_KINDS, theme=theme_of(request))
     return templates.TemplateResponse(request, name, ctx)
+
+
+def theme_of(request: Request) -> str:
+    value = request.cookies.get(THEME_COOKIE, "")
+    return value if value in THEMES else "dark"  # Night by default, like the welcome page
 
 
 def is_admin(user: User | None) -> bool:
@@ -515,6 +522,7 @@ def dashboard(
     day_max = max([d["count"] for d in daily] + [profile.daily_goal, 1])
     done_today = per_day.get(today, 0)
     this_week = sum(per_day.get(today - timedelta(days=i), 0) for i in range(7))
+    this_month = sum(n for d, n in per_day.items() if (d.year, d.month) == (today.year, today.month))
     # Days in a row with at least one application (today counts once it has one).
     start = today if done_today else today - timedelta(days=1)
     streak = 0
@@ -568,6 +576,7 @@ def dashboard(
         response_rate=round(100 * responded / len(applied)) if applied else None,
         done_today=done_today,
         this_week=this_week,
+        this_month=this_month,
         streak=streak,
         goal_pct=min(100, round(100 * done_today / profile.daily_goal)),
         daily=daily,
@@ -700,46 +709,16 @@ def resolve_feedback(item_id: int, user: User = Depends(admin_user), db: Session
     return redirect("/admin/feedback")
 
 
-# ---------- desktop app (installable web app) ----------
+# ---------- appearance ----------
 
-WEB_MANIFEST = {
-    "id": "/",
-    "name": "Nova – job application tracker",
-    "short_name": "Nova",
-    "description": "Every job you apply to, recorded automatically with the resume you sent. Daily goals, to-dos and reminders.",
-    "start_url": "/dashboard?source=app",
-    "scope": "/",
-    "display": "standalone",
-    "background_color": "#f4f6fa",
-    "theme_color": "#0b1f3a",
-    "categories": ["productivity", "business"],
-    "icons": [
-        {"src": "/static/app/icon-192.png", "sizes": "192x192", "type": "image/png"},
-        {"src": "/static/app/icon-512.png", "sizes": "512x512", "type": "image/png"},
-        {"src": "/static/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
-    ],
-    "shortcuts": [
-        {"name": "Today's applications", "url": "/tracker", "icons": [{"src": "/static/app/icon-192.png", "sizes": "192x192"}]},
-        {"name": "To-do list", "url": "/dashboard#todo", "icons": [{"src": "/static/app/icon-192.png", "sizes": "192x192"}]},
-        {"name": "User guide", "url": "/guide", "icons": [{"src": "/static/app/icon-192.png", "sizes": "192x192"}]},
-    ],
-}
-
-
-@app.get("/manifest.webmanifest")
-def web_manifest():
-    return JSONResponse(WEB_MANIFEST, media_type="application/manifest+json")
-
-
-@app.get("/sw.js")
-def service_worker():
-    # Served from the root so it can control every page of the app.
-    return FileResponse(BASE / "static" / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
-
-@app.get("/offline")
-def offline(request: Request):
-    return render(request, "offline.html")
+@app.post("/theme")
+def set_theme(theme: str = Form(""), back: str = Form("/dashboard")):
+    # Day / Night mode. Normally set instantly in the browser; this is the no-JavaScript path.
+    own_page = back.startswith("/") and not back.startswith(("//", "/\\"))  # never redirect off-site
+    resp = redirect(back if own_page else "/dashboard")
+    if theme in THEMES:
+        resp.set_cookie(THEME_COOKIE, theme, max_age=60 * 60 * 24 * 365, samesite="lax")
+    return resp
 
 
 # ---------- user guide ----------
@@ -762,6 +741,100 @@ def guide_card(action: str, user: User = Depends(current_user)):
     else:
         resp.delete_cookie(GUIDE_COOKIE)
     return resp
+
+
+# ---------- monthly record ----------
+
+def month_start(d: date) -> date:
+    return d.replace(day=1)
+
+
+def add_months(d: date, n: int) -> date:
+    y, m = divmod(d.year * 12 + d.month - 1 + n, 12)
+    return date(y, m + 1, 1)
+
+
+def parse_month(value: str) -> date | None:
+    try:
+        y, m = value.split("-")
+        return date(int(y), int(m), 1)
+    except (ValueError, AttributeError):
+        return None
+
+
+@app.get("/monthly")
+def monthly(
+    request: Request,
+    month: str = "",
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    profile = db.get(Profile, user.id)
+    if profile is None:
+        return redirect("/profile?welcome=1")
+    today = api.user_today(profile)
+    this_month = month_start(today)
+    first = parse_month(month) or this_month
+    first = min(first, this_month)  # nothing to show in the future
+    nxt = add_months(first, 1)
+    goal = max(1, profile.daily_goal or 1)
+
+    applied = [
+        a for a in db.scalars(select(Application).where(Application.user_id == user.id, Application.applied_on.is_not(None)))
+        if a.status != "Saved"
+    ]
+    per_day = Counter(a.applied_on for a in applied)
+    per_month = Counter(month_start(a.applied_on) for a in applied)
+    in_month = [a for a in applied if first <= a.applied_on < nxt]
+
+    # Calendar grid, weeks starting on Sunday. None = padding before the 1st / after the last day.
+    days_in_month = (nxt - first).days
+    lead = (first.weekday() + 1) % 7
+    cells: list[dict | None] = [None] * lead
+    for i in range(days_in_month):
+        d = first + timedelta(days=i)
+        n = per_day.get(d, 0)
+        level = 0 if n == 0 else 3 if n >= goal else 2 if n * 2 >= goal else 1
+        cells.append({"day": d, "count": n, "level": level, "goal": n >= goal, "future": d > today, "today": d == today})
+    cells += [None] * (-len(cells) % 7)
+    weeks = [cells[i:i + 7] for i in range(0, len(cells), 7)]
+
+    total = len(in_month)
+    elapsed = days_in_month if first < this_month else today.day  # days so far this month
+    active = sum(1 for c in cells if c and c["count"])
+    best = max((c for c in cells if c and c["count"]), key=lambda c: c["count"], default=None)
+    prev_total = per_month.get(add_months(first, -1), 0)
+    statuses = Counter(a.status for a in in_month)
+
+    # The 12 months ending with the one shown.
+    history = [{"month": add_months(first, -i), "count": per_month.get(add_months(first, -i), 0)} for i in range(11, -1, -1)]
+    history_max = max([h["count"] for h in history] + [1])
+    oldest = min(per_month) if per_month else this_month
+
+    return render(
+        request,
+        "monthly.html",
+        user=user,
+        profile=profile,
+        first=first,
+        today=today,
+        prev_month=add_months(first, -1) if add_months(first, -1) >= add_months(oldest, -1) else None,
+        next_month=nxt if nxt <= this_month else None,
+        is_current=first == this_month,
+        weeks=weeks,
+        total=total,
+        prev_total=prev_total,
+        prev_label=add_months(first, -1).strftime("%B"),
+        elapsed=elapsed,
+        active=active,
+        goal_days=sum(1 for c in cells if c and c["goal"]),
+        best=best,
+        per_active_day=round(total / active, 1) if active else 0,
+        responses=statuses["Interview"] + statuses["Offer"],
+        history=history,
+        history_max=history_max,
+        goal=goal,
+    )
 
 
 # ---------- tracker ----------

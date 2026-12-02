@@ -128,6 +128,20 @@
   </form>
 </section>
 
+<section class="card profile" id="appearance">
+  <h2>Appearance <span class="muted small">· how Nova looks on this computer</span></h2>
+  <form method="post" action="/theme" class="theme-form">
+    <input type="hidden" name="back" value="/profile#appearance">
+    <div class="choices theme-choices" role="radiogroup" aria-label="Theme">
+      <label class="choice"><input type="radio" name="theme" value="light" data-theme-choice {{ 'checked' if theme == 'light' }}><span class="theme-swatch light" aria-hidden="true"></span>☀️ Day</label>
+      <label class="choice"><input type="radio" name="theme" value="dark" data-theme-choice {{ 'checked' if theme == 'dark' }}><span class="theme-swatch dark" aria-hidden="true"></span>🌙 Night</label>
+      <label class="choice"><input type="radio" name="theme" value="auto" data-theme-choice {{ 'checked' if theme == 'auto' }}><span class="theme-swatch auto" aria-hidden="true"></span>💻 Match my computer</label>
+    </div>
+    <noscript><p><button type="submit" class="secondary small-btn">Save</button></p></noscript>
+    <p class="muted small">Changes right away. You can also switch any time with the 🌙 / ☀️ button at the top of every page.</p>
+  </form>
+</section>
+
 {% if not welcome %}
 <section class="card profile" id="extension">
   <h2>Chrome extension <a class="small" href="/guide#4-install-the-chrome-extension">Help installing ↗</a> <span class="muted small">· records applications for you</span></h2>
@@ -166,23 +180,6 @@
     {% endfor %}
   </ul>
   {% endif %}
-</section>
-
-<section class="card profile" id="desktop-app">
-  <h2>Desktop app <a class="small" href="/guide#12-install-nova-as-a-desktop-app-windows-and-mac">Help ↗</a> <span class="muted small">· Nova in its own window, Windows or Mac</span></h2>
-  <p class="when-app ok-note">✓ You're using the Nova desktop app.</p>
-  <div class="when-browser">
-    <p class="muted small">Install Nova like an app: it gets its own window, a Start menu / Dock icon and a taskbar
-      button, and it always runs the latest version. Nothing extra to download.</p>
-    <p><button type="button" data-install hidden>⬇ Install Nova on this computer</button></p>
-    <p class="app-installed-note">✓ Installed. Open Nova from your Start menu, taskbar, Dock or Launchpad.</p>
-    <ul class="steps small">
-      <li><strong>Chrome (Windows or Mac):</strong> click the install icon <span aria-hidden="true">⊕</span> at the right end of the
-        address bar, or <strong>⋮ menu → Cast, save and share → Install page as app…</strong>, then <strong>Install</strong>.</li>
-      <li><strong>Microsoft Edge:</strong> <strong>⋯ menu → Apps → Install this site as an app</strong>, then <strong>Install</strong>.</li>
-      <li><strong>Safari on Mac:</strong> <strong>File → Add to Dock…</strong>, then <strong>Add</strong>.</li>
-    </ul>
-  </div>
 </section>
 
 <section class="card profile" id="resumes">

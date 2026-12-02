@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ first.strftime('%B %Y') }} · Nova{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ first.strftime('%B %Y') }}</h1>
+    <p class="muted">Every day's applications, and the total for the month.</p>
+  </div>
+  <nav class="month-nav" aria-label="Choose a month">
+    {% if prev_month %}<a class="button secondary small-btn" href="/monthly?month={{ prev_month.strftime('%Y-%m') }}" aria-label="Previous month">← {{ prev_month.strftime('%b') }}</a>{% endif %}
+    <form method="get" action="/monthly" class="inline">
+      <input type="month" name="month" value="{{ first.strftime('%Y-%m') }}" max="{{ today.strftime('%Y-%m') }}"
+             onchange="this.form.submit()" aria-label="Month" style="width: auto">
+    </form>
+    {% if next_month %}<a class="button secondary small-btn" href="/monthly?month={{ next_month.strftime('%Y-%m') }}" aria-label="Next month">{{ next_month.strftime('%b') }} →</a>{% endif %}
+    {% if not is_current %}<a class="button small-btn" href="/monthly">This month</a>{% endif %}
+  </nav>
+</div>
+
+<section class="month-summary">
+  <div class="tile card tile-today"><span class="tile-label">Applied in {{ first.strftime('%B') }}</span>
+    <span class="tile-value">{{ total }}</span>
+    <span class="tile-note today-note">
+      {% if prev_total or total %}{{ prev_total }} in {{ prev_label }}{% if total > prev_total %} · ▲ {{ total - prev_total }}{% elif total < prev_total %} · ▼ {{ prev_total - total }}{% endif %}{% else %}Nothing recorded yet{% endif %}
+    </span>
+  </div>
+  <div class="tile card"><span class="tile-label">Days you applied</span>
+    <span class="tile-value">{{ active }}<small class="muted" style="font-size: 1rem; font-weight: 500"> / {{ elapsed }}</small></span>
+    <span class="tile-note muted">{{ 'so far' if is_current else 'days in the month' }}</span></div>
+  <div class="tile card"><span class="tile-label">Goal reached</span>
+    <span class="tile-value">{{ goal_days }}<small class="muted" style="font-size: 1rem; font-weight: 500"> day{{ 's' if goal_days != 1 }}</small></span>
+    <span class="tile-note muted">goal: {{ goal }} a day</span></div>
+  <div class="tile card"><span class="tile-label">Best day</span>
+    <span class="tile-value">{{ best.count if best else '–' }}</span>
+    <span class="tile-note muted">{{ best.day.strftime('%a, %b %d') if best else 'no applications yet' }}</span></div>
+  <div class="tile card"><span class="tile-label">Interviews &amp; offers</span>
+    <span class="tile-value">{{ responses }}</span>
+    <span class="tile-note muted">from this month's applications</span></div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Day by day</h2>
+    <span class="muted small">Click a day to see what you applied to</span>
+  </div>
+  <div class="calendar" role="grid" aria-label="Applications per day in {{ first.strftime('%B %Y') }}" style="margin-top: 14px">
+    {% for name in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] %}<div class="cal-head" role="columnheader">{{ name }}</div>{% endfor %}
+    {% for week in weeks %}{% for c in week %}
+      {% if c is none %}<div class="cal-day blank" aria-hidden="true"></div>
+      {% elif c.future %}<div class="cal-day future"><span class="cal-num">{{ c.day.day }}</span></div>
+      {% else %}
+      <a class="cal-day l{{ c.level }}{{ ' zero' if not c.count }}{{ ' goal' if c.goal }}{{ ' today' if c.today }}"
+         href="/tracker?day={{ c.day.isoformat() }}"
+         title="{{ c.day.strftime('%A, %B %d') }}: {{ c.count }} application{{ 's' if c.count != 1 }}{{ ' · goal reached' if c.goal }}"
+         aria-label="{{ c.day.strftime('%A, %B %d') }}: {{ c.count }} application{{ 's' if c.count != 1 }}">
+        <span class="cal-num">{{ c.day.day }}</span><span class="cal-count">{{ c.count if c.count else '·' }}</span>
+      </a>
+      {% endif %}
+    {% endfor %}{% endfor %}
+  </div>
+  <div class="cal-legend" aria-hidden="true">
+    <span><i class="l0"></i>none</span>
+    <span><i class="l1"></i>under half your goal</span>
+    <span><i class="l2"></i>half way or more</span>
+    <span><i class="l3"></i>goal reached ★</span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Month by month</h2>
+    <span class="muted small">Total applications in each of the last 12 months</span>
+  </div>
+  <div class="hbars month-list" style="margin-top: 12px">
+    {% for h in history|reverse %}
+    <a class="hbar-row{{ ' is-current' if h.month == first }}" href="/monthly?month={{ h.month.strftime('%Y-%m') }}">
+      <span class="hbar-name">{{ h.month.strftime('%B %Y') }}</span>
+      <span class="hbar-track"><span class="hbar" style="width: {{ (100 * h.count / history_max)|round(1) }}%"></span></span>
+      <span class="hbar-val">{{ h.count }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

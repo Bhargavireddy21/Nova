@@ -241,56 +241,6 @@ def reminder(mac):
     return svg(b, f"{'Mac' if mac else 'Windows'}: the Nova end-of-day to-do reminder notification")
 
 
-# ---------- 7. Desktop app ----------
-def nova_icon(x, y, size=22):
-    return (f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{size*.22}" fill="{ACCENT}"/>'
-            f'<rect x="{x+size*.22}" y="{y+size*.36}" width="{size*.56}" height="{size*.4}" rx="{size*.06}" fill="#fff"/>'
-            f'<rect x="{x+size*.38}" y="{y+size*.24}" width="{size*.24}" height="{size*.14}" rx="{size*.04}" fill="none" stroke="#fff" stroke-width="{max(1, size*.06)}"/>')
-
-
-def install_app(mac):
-    b = browser(20, 20, 600, 300, "nova-xxxx.onrender.com/dashboard", mac)
-    # install icon at the right end of the address bar
-    ix = 20 + 70 + (600 - 190) - 22
-    b += (f'<rect x="{ix-2}" y="28" width="18" height="15" rx="3" fill="none" stroke="{INK}" stroke-width="1.4"/>'
-          f'<path d="M{ix+7} 31 v7 m-3 -3 l3 3 l3 -3" stroke="{INK}" stroke-width="1.4" fill="none"/>')
-    b += ring(ix - 4, 25, 22, 21, 1) + cursor(ix + 10, 36)
-    b += text(50, 90, "Hi Sam 👋", 16, INK, 700) + rect(50, 104, 160, 60, "#fff", LINE, 8) + rect(220, 104, 160, 60, "#fff", LINE, 8)
-    dx, dy = 300, 60
-    b += rect(dx, dy, 300, 150, "#fff", "#94a3b8", 10)
-    b += text(dx + 18, dy + 30, "Install app?", 15, INK, 700)
-    b += nova_icon(dx + 18, dy + 46, 30) + text(dx + 58, dy + 60, "Nova", 13, INK, 600) + text(dx + 58, dy + 76, "nova-xxxx.onrender.com", 11, MUTED)
-    b += rect(dx + 120, dy + 106, 80, 30, "#fff", LINE, 15) + text(dx + 160, dy + 126, "Cancel", 12, ACCENT, 600, "middle")
-    b += rect(dx + 206, dy + 106, 80, 30, ACCENT, ACCENT, 15) + text(dx + 246, dy + 126, "Install", 12, "#fff", 600, "middle")
-    b += ring(dx + 206, dy + 106, 80, 30, 2)
-    return svg(b + caption("① Click the install icon in the address bar (or Install app in Nova)   ② click Install"),
-               f"{'Mac' if mac else 'Windows'}: install Nova from Chrome's address bar")
-
-
-def app_window(mac):
-    b = (mac_window(30, 18, 580, 250, "Nova") if mac else win_window(30, 18, 580, 250, ""))
-    if not mac:
-        b += nova_icon(40, 22, 20) + text(66, 37, "Nova", 12, INK, 600)
-    b += f'<rect x="31" y="48" width="578" height="34" fill="#0b1f3a"/>' + nova_icon(44, 54, 22) + text(74, 70, "Nova", 13, "#fff", 700)
-    b += text(130, 70, "Dashboard    Applications    Profile    Guide", 12, "#cbd5e1")
-    b += text(50, 110, "Hi Sam 👋", 16, INK, 700)
-    for i in range(4):
-        b += rect(50 + i * 138, 124, 126, 56, "#fff", LINE, 8)
-    b += text(50, 210, "No address bar, no tabs: Nova runs in its own window.", 12, MUTED)
-    if mac:
-        b += f'<rect x="150" y="290" width="340" height="50" rx="14" fill="#e2e8f0" stroke="#cbd5e1"/>'
-        for i, c in enumerate(["#f97316", "#22c55e", "#a855f7"]):
-            b += f'<rect x="{170 + i * 52}" y="298" width="36" height="36" rx="9" fill="{c}" opacity=".75"/>'
-        b += nova_icon(326, 298, 36) + ring(326, 298, 36, 36, 1)
-        b += text(394, 322, "← in your Dock", 12, INK, 600)
-    else:
-        b += f'<rect x="0" y="300" width="{W}" height="44" fill="#e2e8f0"/>'
-        for i, c in enumerate(["#0ea5e9", "#f59e0b", "#22c55e"]):
-            b += f'<rect x="{230 + i * 44}" y="308" width="28" height="28" rx="6" fill="{c}" opacity=".75"/>'
-        b += nova_icon(362, 307, 30) + ring(362, 307, 30, 30, 1)
-        b += text(404, 326, "← on your taskbar and Start menu", 12, INK, 600)
-    return svg(b, f"{'Mac' if mac else 'Windows'}: Nova running as a desktop app with its icon in the {'Dock' if mac else 'taskbar'}")
-
 
 FILES = {
     "unzip-windows.svg": unzip_windows(), "unzip-mac.svg": unzip_mac(),
@@ -299,8 +249,6 @@ FILES = {
     "pin-windows.svg": pin(False), "pin-mac.svg": pin(True),
     "connect.svg": connect(), "recorded.svg": recorded(),
     "reminder-windows.svg": reminder(False), "reminder-mac.svg": reminder(True),
-    "install-windows.svg": install_app(False), "install-mac.svg": install_app(True),
-    "app-windows.svg": app_window(False), "app-mac.svg": app_window(True),
 }
 for name, content in FILES.items():
     (OUT / name).write_text(content, encoding="utf-8")

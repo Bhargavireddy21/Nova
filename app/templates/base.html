@@ -1,19 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ 'light' if theme == 'light' else 'dark' }}" data-theme-pref="{{ theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Nova{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0b1f3a">
+  <meta name="theme-color" content="{{ '#0b1f3a' if theme == 'light' else '#070d1c' }}">
   <meta name="application-name" content="Nova">
   <meta name="apple-mobile-web-app-title" content="Nova">
   <link rel="apple-touch-icon" href="/static/app/apple-touch-icon.png">
-  <script>document.documentElement.classList.add("js")</script>
+  <script>
+    // Day / Night: "auto" follows the computer's setting. Runs before the page paints, so there is no flash.
+    (() => {
+      const d = document.documentElement;
+      d.classList.add("js");
+      if (d.dataset.themePref === "auto") d.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    })();
+  </script>
   {% block head %}{% endblock %}
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Cpath d='M11 11V9.5A1.5 1.5 0 0 1 12.5 8h7A1.5 1.5 0 0 1 21 9.5V11h3a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V12a1 1 0 0 1 1-1h3Zm2 0h6V10h-6v1Z' fill='white'/%3E%3C/svg%3E">
 </head>
@@ -29,18 +35,29 @@
         <a href="/dashboard" class="{{ 'active' if path == '/dashboard' }}">Dashboard
           {% if alerts %}<span class="count" title="{{ alerts }} new update{{ 's' if alerts != 1 }} from your inbox">{{ alerts }}</span>{% endif %}</a>
         <a href="/tracker" class="{{ 'active' if path == '/tracker' or path.startswith('/applications') }}">Applications</a>
+        <a href="/monthly" class="{{ 'active' if path == '/monthly' }}">Monthly</a>
         <a href="/profile" class="{{ 'active' if path == '/profile' }}">Profile</a>
         <a href="/guide" class="{{ 'active' if path == '/guide' }}">Guide</a>
         {% if is_admin %}<a href="/admin/feedback" class="{{ 'active' if path.startswith('/admin') }}">Feedback</a>{% endif %}
       </nav>
-      <button type="button" class="install-btn" data-install hidden title="Install Nova as an app on this computer">
-        <span aria-hidden="true">⬇</span> Install app</button>
+      {% set extra = '' %}<form method="post" action="/theme" class="inline" data-theme-form>
+        <input type="hidden" name="theme" value="{{ 'dark' if theme == 'light' else 'light' }}">
+        <input type="hidden" name="back" value="{{ request.url.path }}">
+        <button type="submit" class="theme-toggle{{ extra }}" data-theme-toggle title="Switch between Day and Night mode" aria-label="Switch between Day and Night mode">
+          <span class="when-light" aria-hidden="true">🌙</span><span class="when-dark" aria-hidden="true">☀️</span></button>
+      </form>
       <form method="post" action="/logout" class="inline account">
         <span class="avatar" title="{{ user.email }}">{{ user.email[0]|upper }}</span>
         <button class="link" type="submit">Log out</button>
       </form>
       {% else %}
       <nav class="mainnav"><a href="/guide">User guide</a><a href="/login">Log in</a></nav>
+      {% set extra = '' %}<form method="post" action="/theme" class="inline" data-theme-form>
+        <input type="hidden" name="theme" value="{{ 'dark' if theme == 'light' else 'light' }}">
+        <input type="hidden" name="back" value="{{ request.url.path }}">
+        <button type="submit" class="theme-toggle{{ extra }}" data-theme-toggle title="Switch between Day and Night mode" aria-label="Switch between Day and Night mode">
+          <span class="when-light" aria-hidden="true">🌙</span><span class="when-dark" aria-hidden="true">☀️</span></button>
+      </form>
       {% endif %}
     </div>
   </header>
@@ -86,36 +103,34 @@
   {% endif %}
   {% endblock %}
   <script>
-    // Desktop app: register the service worker and show "Install app" when the browser offers it.
-    if ("serviceWorker" in navigator) {
-      addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
-    }
+    // Day / Night switch: apply at once and remember it (the form posts only when JavaScript is off).
     (() => {
-      const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-      document.documentElement.classList.toggle("in-app", !!standalone);
-      let prompt = null;
-      const buttons = () => document.querySelectorAll("[data-install]");
-      addEventListener("beforeinstallprompt", (e) => {
+      const d = document.documentElement;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      const save = (pref) => {
+        document.cookie = "nova_theme=" + pref + "; path=/; max-age=31536000; samesite=lax";
+        d.dataset.themePref = pref;
+        apply();
+      };
+      const apply = () => {
+        const pref = d.dataset.themePref;
+        d.dataset.theme = pref === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : pref;
+        if (meta) meta.content = d.dataset.theme === "dark" ? "#070d1c" : "#0b1f3a";
+        document.querySelectorAll("[data-theme-choice]").forEach((i) => (i.checked = i.value === pref));
+      };
+      matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => d.dataset.themePref === "auto" && apply());
+      document.addEventListener("submit", (e) => {
+        if (!e.target.matches("[data-theme-form]")) return;
         e.preventDefault();
-        prompt = e;
-        buttons().forEach((b) => (b.hidden = false));
-        document.documentElement.classList.add("can-install");
+        save(d.dataset.theme === "dark" ? "light" : "dark");
       });
-      addEventListener("appinstalled", () => {
-        prompt = null;
-        buttons().forEach((b) => (b.hidden = true));
-        document.documentElement.classList.remove("can-install");
-        document.documentElement.classList.add("app-installed");
-      });
-      document.addEventListener("click", async (e) => {
-        const b = e.target.closest("[data-install]");
-        if (!b || !prompt) return;
-        prompt.prompt();
-        await prompt.userChoice.catch(() => null);
-        prompt = null;
-        buttons().forEach((x) => (x.hidden = true));
+      document.addEventListener("change", (e) => {
+        if (e.target.matches("[data-theme-choice]")) save(e.target.value);
       });
     })();
+    // Clean up the offline helper (service worker) an earlier version of Nova installed.
+    navigator.serviceWorker?.getRegistrations?.().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+    if (window.caches) caches.keys().then((ks) => ks.filter((k) => k.startsWith("nova-")).forEach((k) => caches.delete(k))).catch(() => {});
   </script>
 </body>
 </html>

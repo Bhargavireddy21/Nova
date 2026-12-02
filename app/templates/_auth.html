@@ -2,6 +2,12 @@
 {% from "_macros.html" import logo %}
 {% block body_class %}auth-page{% endblock %}
 {% block shell %}
+{% set extra = ' auth-theme' %}<form method="post" action="/theme" class="inline" data-theme-form>
+  <input type="hidden" name="theme" value="{{ 'dark' if theme == 'light' else 'light' }}">
+  <input type="hidden" name="back" value="{{ request.url.path }}">
+  <button type="submit" class="theme-toggle{{ extra }}" data-theme-toggle title="Switch between Day and Night mode" aria-label="Switch between Day and Night mode">
+    <span class="when-light" aria-hidden="true">🌙</span><span class="when-dark" aria-hidden="true">☀️</span></button>
+</form>
 <div class="auth-split">
   <aside class="auth-hero">
     <a class="brand light" href="/welcome">{{ logo() }}<span>Nova</span></a>

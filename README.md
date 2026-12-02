@@ -33,9 +33,6 @@ person signs up with their own account, which lets friends share one deployment 
   notification at the end of the day (6 PM by default, changeable on the Profile page) if anything is still open.
 - **Feedback button** on every page for star ratings, problem reports and ideas. Admins read them at
   `/admin/feedback`.
-- **Desktop app for Windows and Mac:** Nova is an installable web app. **⬇ Install app** (Chrome/Edge) or
-  **File → Add to Dock** (Safari) gives it its own window, a Start menu / Dock icon and shortcuts, and it updates itself.
-  A service worker shows an offline page and never caches personal data. Icons come from `scripts/make_app_icons.py`.
 - **User guide** at `/guide` (the same text as [USER_GUIDE.md](USER_GUIDE.md)), with Windows and Mac pictures for every
   install step. A "Getting started" card links to it from the top of the dashboard.
 - **Tracker:** every application grouped by the day you applied, filterable by status, with notes and a CSV export.
