@@ -1,6 +1,38 @@
 {% extends "base.html" %}
 {% block title %}User guide · Nova{% endblock %}
 {% block content %}
+<div class="guide-page" id="guide-page">
+
+<section class="os-chooser card" data-os-chooser aria-labelledby="os-title">
+  <p class="os-kicker">User guide · step 1 of setup</p>
+  <h2 class="os-title" id="os-title">Which computer are you setting up?</h2>
+  <p class="muted os-lead">Nova works the same on Windows and Mac, but a few steps look different: unzipping files,
+    finding folders, keyboard shortcuts and notifications. Pick your computer and the guide shows
+    <strong>only the steps and pictures for it</strong>.</p>
+  <div class="os-options">
+    <button type="button" class="os-option" data-os-pick="win">
+      <span class="os-icon" aria-hidden="true">🪟</span>
+      <strong>Windows</strong>
+      <span class="os-desc">Windows 10 or 11 · Chrome, Edge or Brave</span>
+      <span class="os-hint" hidden>This computer</span>
+    </button>
+    <button type="button" class="os-option" data-os-pick="mac">
+      <span class="os-icon" aria-hidden="true">🍎</span>
+      <strong>Mac</strong>
+      <span class="os-desc">macOS 12 or later · Chrome, Edge or Brave</span>
+      <span class="os-hint" hidden>This computer</span>
+    </button>
+  </div>
+  <p class="small muted os-help">Not sure? Windows has a <strong>Start ⊞</strong> button at the bottom of the screen.
+    A Mac has the <strong>Apple menu</strong> in the top-left corner and a Dock at the bottom.</p>
+</section>
+
+<div class="os-bar card" data-os-bar hidden>
+  <span>Showing the guide for <strong data-os-name></strong></span>
+  <button type="button" class="secondary small-btn" data-os-switch></button>
+</div>
+
+<div class="guide-body">
 {% if not user %}
 <div class="guide-auth card">
   <span>Already have an account? <a href="/login">Log in</a></span>
@@ -18,4 +50,50 @@
     <p class="guide-top"><a href="#">↑ Back to top</a></p>
   </article>
 </div>
+</div>
+</div>
+
+<script>
+  // Windows or Mac: show only that computer's steps. Remembered in this browser; without JavaScript everything shows.
+  (() => {
+    const page = document.getElementById("guide-page");
+    const names = { win: "🪟 Windows", mac: "🍎 Mac" };
+    // Links into one computer's section go to the other computer's equivalent.
+    const sameStep = { win: { "setting-up-on-a-mac-step-by-step": "4-install-the-chrome-extension" },
+                       mac: { "4-install-the-chrome-extension": "setting-up-on-a-mac-step-by-step" } };
+    const store = {
+      get() { try { return localStorage.getItem("nova_os"); } catch (e) { return null; } },
+      set(v) { try { localStorage.setItem("nova_os", v); } catch (e) {} },
+    };
+    const detected = /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "") ? "mac" : "win";
+    const hint = page.querySelector(`[data-os-pick="${detected}"]`);
+    hint.classList.add("suggested");
+    hint.querySelector(".os-hint").hidden = false;
+
+    const show = (os, fromClick) => {
+      page.dataset.os = os;
+      page.querySelector("[data-os-name]").textContent = names[os];
+      page.querySelector("[data-os-switch]").textContent = "Switch to " + names[os === "mac" ? "win" : "mac"];
+      page.querySelector("[data-os-bar]").hidden = false;
+      const id = decodeURIComponent(location.hash.slice(1));
+      const target = sameStep[os][id] || id;
+      if (target && target !== id) history.replaceState(null, "", "#" + target);
+      const el = target && document.getElementById(target);
+      if (el) el.scrollIntoView();
+      else if (fromClick) page.scrollIntoView({ behavior: "smooth" });
+    };
+    page.addEventListener("click", (e) => {
+      const pick = e.target.closest("[data-os-pick]");
+      if (pick) { store.set(pick.dataset.osPick); show(pick.dataset.osPick, true); }
+      if (e.target.closest("[data-os-switch]")) {
+        const os = page.dataset.os === "mac" ? "win" : "mac";
+        store.set(os);
+        show(os, true);
+      }
+    });
+    addEventListener("hashchange", () => { if (page.dataset.os) show(page.dataset.os, false); });
+    const saved = store.get();
+    if (saved === "win" || saved === "mac") show(saved, false);
+  })();
+</script>
 {% endblock %}

@@ -707,3 +707,40 @@ a.file-chip:hover { border-color: var(--accent); text-decoration: none; }
 .month-day .table-wrap { margin-top: 10px; }
 .guide h3 { text-transform: none; letter-spacing: -.005em; font-size: 1.08rem; }
 .guide h2, .guide h3 { scroll-margin-top: 76px; }
+
+/* ---------- user guide: Windows or Mac ---------- */
+.os-chooser, .os-bar { display: none; }
+html.js .os-chooser { display: block; text-align: center; padding: 34px 24px 26px; margin-bottom: 18px;
+  background: radial-gradient(600px 220px at 50% 0%, var(--accent-soft), transparent 70%), var(--card); }
+html.js .guide-page[data-os] .os-chooser { display: none; }
+html.js .guide-page:not([data-os]) .guide-body { display: none; }
+html.js .guide-page[data-os] .guide-body { animation: os-reveal .35s ease-out; }
+@keyframes os-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { html.js .guide-page[data-os] .guide-body { animation: none; } }
+.os-kicker { margin: 0 0 6px; font-size: .78rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.os-title { font-family: var(--serif); font-weight: 400; font-size: 2.3rem; line-height: 1.1; margin: 0 0 10px; }
+.os-lead { max-width: 620px; margin: 0 auto 22px; }
+.os-options { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 14px; justify-content: center; }
+button.os-option {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 16px 18px; white-space: normal;
+  background: var(--card); color: var(--text); border: 2px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow);
+  position: relative; transition: border-color .15s, transform .15s;
+}
+button.os-option:hover { background: var(--surface-2); border-color: var(--accent); transform: translateY(-2px); }
+button.os-option:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.os-option.suggested { border-color: var(--accent); }
+.os-icon { font-size: 2.2rem; line-height: 1.2; }
+.os-option strong { font-size: 1.15rem; }
+.os-desc { font-size: .8rem; color: var(--muted); font-weight: 400; }
+.os-hint { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-text);
+  font-size: .7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.os-help { margin: 18px auto 0; max-width: 560px; }
+html.js .guide-page[data-os] .os-bar:not([hidden]) { display: flex; }
+.os-bar { justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; margin-bottom: 16px; }
+/* Hide the other computer's steps and picture column. */
+html.js .guide-page[data-os="win"] .os-mac, html.js .guide-page[data-os="mac"] .os-win { display: none; }
+.guide-page[data-os="win"] .os-table tr > :nth-child(2), .guide-page[data-os="mac"] .os-table tr > :nth-child(1) { display: none; }
+.guide-page[data-os] .os-table td { width: auto; }
+.guide-page[data-os] .os-table img { max-width: 640px; }
+@media (max-width: 560px) { .os-options { grid-template-columns: 1fr; } .os-title { font-size: 1.8rem; } }
+@media print { .os-chooser, .os-bar { display: none !important; } html.js .guide-page:not([data-os]) .guide-body { display: block; } }

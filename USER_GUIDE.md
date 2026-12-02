@@ -116,6 +116,8 @@ Click the **puzzle-piece icon** 🧩 next to the address bar, then the **pin** �
 2. Click the **Nova icon** in Chrome's toolbar, click in the box, press **⌘ V** to paste, and click **Connect**.
 3. The popup shows **Applied today 0 / your goal**. From now on, applications you submit in Chrome are recorded.
 
+![Get a connection code on the Profile page, copy it, paste it into the Nova extension and click Connect](app/static/guide/connect.svg)
+
 ### Step 8. Let Chrome show the reminder
 
 The end-of-day to-do reminder is a Mac notification from Chrome, so macOS has to allow it.

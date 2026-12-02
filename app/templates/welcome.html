@@ -3,7 +3,7 @@
 {% block title %}Nova · every job you apply to, recorded for you{% endblock %}
 {% block head %}
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', path='welcome.css') }}">
+<link rel="stylesheet" href="{{ asset('welcome.css') }}">
 <meta name="description" content="Nova records every job you apply to, with the role, company, pay and the exact resume you sent. Daily goals, inbox updates, to-dos and reminders. Free.">
 {% endblock %}
 {% block body_class %}welcome-page{% endblock %}
@@ -282,5 +282,5 @@
   <nav aria-label="Footer"><a href="/guide">User guide</a><a href="/guide#troubleshooting">Help</a><a href="/login">Log in</a><a href="/signup">Sign up</a></nav>
 </footer>
 
-<script src="{{ url_for('static', path='welcome.js') }}" defer></script>
+<script src="{{ asset('welcome.js') }}" defer></script>
 {% endblock %}

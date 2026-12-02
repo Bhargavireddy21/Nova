@@ -138,3 +138,14 @@ def test_welcome_page_is_the_front_door(client):
     signup(client, "front@example.com")
     assert client.get("/", follow_redirects=False).headers["location"] == "/dashboard"
     assert "Open your dashboard" in client.get("/welcome").text
+
+
+def test_guide_asks_windows_or_mac_and_tags_each_part(client):
+    page = client.get("/guide").text
+    assert "Which computer are you setting up?" in page
+    assert 'data-os-pick="win"' in page and 'data-os-pick="mac"' in page
+    assert '<section class="os-mac"><h2 id="setting-up-on-a-mac-step-by-step"' in page
+    assert '<section class="os-win"><h2 id="4-install-the-chrome-extension"' in page
+    assert page.count('<table class="os-table">') >= 4
+    assert '<li class="os-mac"><strong>Mac:</strong>' in page and '<li class="os-win"><strong>Windows:</strong>' in page
+    assert '<li class="os-mac"><a href="#setting-up-on-a-mac-step-by-step"' in page

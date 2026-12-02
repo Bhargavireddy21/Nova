@@ -57,7 +57,36 @@ def _load_guide() -> tuple[str, str]:
     html = md.convert((BASE.parent / "USER_GUIDE.md").read_text(encoding="utf-8"))
     # Image paths are relative to the repository (so they show on GitHub); in the app they're served from /static.
     html = html.replace('src="app/static/', 'src="/static/').replace("<img ", '<img loading="lazy" ')
-    return html, md.toc
+    return _tag_os(html), _tag_os_toc(md.toc)
+
+
+# Parts of the guide that only apply to one kind of computer. The guide page asks "Windows or Mac?" and hides the rest.
+GUIDE_MAC_ONLY = "setting-up-on-a-mac-step-by-step"
+GUIDE_WINDOWS_ONLY = "4-install-the-chrome-extension"
+
+
+def _tag_os(html: str) -> str:
+    out = []
+    for part in re.split(r'(?=<h2 id=")', html):
+        if part.startswith(f'<h2 id="{GUIDE_MAC_ONLY}"'):
+            part = f'<section class="os-mac">{part}</section>'
+        elif part.startswith(f'<h2 id="{GUIDE_WINDOWS_ONLY}"'):
+            part = f'<section class="os-win">{part}</section>'
+        out.append(part)
+    html = "".join(out)
+    # Side-by-side pictures: one column per computer.
+    html = re.sub(r"<table>(\s*<thead>\s*<tr>\s*<th>Windows</th>\s*<th>Mac</th>)", r'<table class="os-table">\1', html)
+    # Bullets that start with "Windows:" or "Mac:".
+    html = html.replace("<li><strong>Windows:</strong>", '<li class="os-win"><strong>Windows:</strong>')
+    html = html.replace("<li><strong>Mac:</strong>", '<li class="os-mac"><strong>Mac:</strong>')
+    html = html.replace("<p>On a Mac the button says", '<p class="os-mac">On a Mac the button says')
+    html = html.replace("<blockquote>\n<p><strong>On a Mac?</strong>", '<blockquote class="os-mac">\n<p><strong>On a Mac?</strong>')
+    return html
+
+
+def _tag_os_toc(toc: str) -> str:
+    toc = toc.replace(f'<li><a href="#{GUIDE_MAC_ONLY}"', f'<li class="os-mac"><a href="#{GUIDE_MAC_ONLY}"')
+    return toc.replace(f'<li><a href="#{GUIDE_WINDOWS_ONLY}"', f'<li class="os-win"><a href="#{GUIDE_WINDOWS_ONLY}"')
 
 
 GUIDE_HTML, GUIDE_TOC = _load_guide()
@@ -110,6 +139,19 @@ def _localtime(dt, tzname: str = "UTC", fmt: str = "%H:%M") -> str:
 
 
 templates.env.filters["localtime"] = _localtime
+
+
+def _asset(path: str) -> str:
+    """/static URL with a short content hash, so browsers fetch the new file after each update."""
+    import hashlib
+    try:
+        digest = hashlib.sha1((BASE / "static" / path).read_bytes()).hexdigest()[:10]
+    except OSError:
+        return f"/static/{path}"
+    return f"/static/{path}?v={digest}"
+
+
+templates.env.globals["asset"] = _asset
 
 
 # ---------- helpers ----------
