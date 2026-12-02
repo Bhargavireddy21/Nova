@@ -7,7 +7,8 @@ Nova keeps a record of every job you apply to: the role, company, location, pay,
 have to type anything. Your Nova dashboard then shows what you applied to today, this week and overall.
 
 This guide covers everything from creating your account to fixing problems. If you're stuck, jump to
-[Troubleshooting](#troubleshooting).
+[Troubleshooting](#troubleshooting). Mac users: see
+[Setting up on a Mac](#setting-up-on-a-mac-step-by-step) for a full walkthrough.
 
 ---
 
@@ -23,10 +24,158 @@ This guide covers everything from creating your account to fixing problems. If y
 
 ---
 
+## Setting up on a Mac (step by step)
+
+Using a Mac? This section walks through **every click**, from installing Chrome to the end-of-day reminder. It takes
+about ten minutes the first time. (On Windows, follow sections 2 to 4 below.)
+
+### Before you start
+
+- **A recent macOS** (12 Monterey or later) and **Google Chrome**. Microsoft Edge and Brave for Mac work too.
+- **Safari:** you can open and use your Nova website in Safari, but the extension that records applications runs
+  only in Chrome, Edge or Brave. Apply for jobs in Chrome so they're recorded.
+- **Mac keys:** where Windows uses **Ctrl**, a Mac uses **⌘ Command**.
+
+| To do this | Press on a Mac |
+|---|---|
+| Copy / paste | **⌘ C** / **⌘ V** |
+| Jump to Chrome's address bar | **⌘ L** |
+| Open your Downloads folder in Finder | **⌥ Option ⌘ L** |
+| Open your Home folder in Finder | **⇧ Shift ⌘ H** |
+| Type a folder's path in an Open window | **⇧ Shift ⌘ G** |
+| Search your Mac (Spotlight) | **⌘ Space** |
+| Quit an app completely | **⌘ Q** |
+
+### Step 1. Install Google Chrome (skip if you already have it)
+
+1. Open **Safari**, go to **google.com/chrome** and click **Download Chrome**. If it asks which Mac you have,
+   choose **Mac with Apple chip** or **Mac with Intel chip**. (Not sure? Apple menu  → **About This Mac** shows
+   *Chip* or *Processor*.)
+2. Open your **Downloads** (the folder in the Dock, or **⌥ ⌘ L** in Finder) and double-click **googlechrome.dmg**.
+3. In the window that opens, **drag the Chrome icon onto the Applications folder**.
+4. Open **Launchpad** (or the **Applications** folder) and click **Google Chrome**. If macOS asks *"Google Chrome is
+   an app downloaded from the internet. Are you sure you want to open it?"*, click **Open**.
+5. To keep Chrome handy, right-click its icon in the Dock and choose **Options → Keep in Dock**.
+6. Tidy up: in a Finder window's sidebar, click the **eject ⏏** button next to **Google Chrome**, then move
+   `googlechrome.dmg` to the Bin.
+
+![Mac: drag Google Chrome onto the Applications folder](app/static/guide/mac-install-chrome.svg)
+
+### Step 2. Sign up for Nova in Chrome
+
+Open your Nova link **in Chrome**, click **Sign up**, and fill in your profile as described in sections 2 and 3.
+Upload your resume from Finder: click **Choose files** and pick it from **Documents** or **Downloads**.
+
+### Step 3. Download and unzip the extension
+
+1. On Nova's **Profile** page, click **Download the extension**. Chrome saves `nova-extension.zip` to **Downloads**.
+2. Open **Downloads** (**⌥ ⌘ L** in Finder) and **double-click `nova-extension.zip`**. macOS unzips it and a folder
+   called **`nova-extension`** appears next to it.
+
+![Mac: double-click nova-extension.zip to unzip it](app/static/guide/unzip-mac.svg)
+
+> If you see **`nova-extension 2`**, you unzipped it twice. Keep one folder and move the other to the Bin.
+
+### Step 4. Move the folder to Documents
+
+Chrome loads the extension from this folder every time it starts, so it needs a permanent home.
+
+1. In the Finder window showing Downloads, hold **⌘ Command** and **drag the `nova-extension` folder onto
+   Documents** in the sidebar. (Holding ⌘ moves it instead of copying it.)
+2. Move `nova-extension.zip` to the Bin. You don't need it any more.
+
+![Mac: in Finder, drag the nova-extension folder from Downloads onto Documents](app/static/guide/mac-move-folder.svg)
+
+> **Using iCloud for Desktop & Documents?** If **Optimise Mac Storage** is on, macOS can remove files in Documents
+> from your Mac to save space, and the extension then stops working. Check in **System Settings → [your name] →
+> iCloud → iCloud Drive**. If **Desktop & Documents Folders** is on, put `nova-extension` in your **Home** folder
+> instead (**⇧ ⌘ H** in Finder).
+
+### Step 5. Load the extension into Chrome
+
+1. In Chrome press **⌘ L**, type `chrome://extensions` and press **Return**.
+2. Turn on **Developer mode** (the switch in the top-right corner).
+3. Click **Load unpacked**. A Finder window opens.
+4. Click **Documents** in its sidebar (or press **⇧ ⌘ G**, type `~/Documents` and press **Return**), **click once
+   on `nova-extension`**, then click **Select**.
+5. **Nova – Application Recorder** appears in the list. Leave its switch on.
+
+| Developer mode and Load unpacked | Choose the folder |
+|---|---|
+| ![Mac: turn on Developer mode, then click Load unpacked](app/static/guide/extensions-mac.svg) | ![Mac: select the nova-extension folder and click Select](app/static/guide/select-folder-mac.svg) |
+
+### Step 6. Pin Nova to the toolbar
+
+Click the **puzzle-piece icon** 🧩 next to the address bar, then the **pin** 📌 next to **Nova**.
+
+![Mac: click the puzzle icon, then the pin next to Nova](app/static/guide/pin-mac.svg)
+
+### Step 7. Connect it to your account
+
+1. On Nova's **Profile** page, click **Get a connection code**, then **Copy**.
+2. Click the **Nova icon** in Chrome's toolbar, click in the box, press **⌘ V** to paste, and click **Connect**.
+3. The popup shows **Applied today 0 / your goal**. From now on, applications you submit in Chrome are recorded.
+
+### Step 8. Let Chrome show the reminder
+
+The end-of-day to-do reminder is a Mac notification from Chrome, so macOS has to allow it.
+
+1. The first time, macOS may show *"Google Chrome" would like to send you notifications*. Click **Allow** (or
+   **Options → Allow**).
+2. Then check: Apple menu  → **System Settings → Notifications → Google Chrome**. Turn on **Allow notifications**
+   and choose **Alerts**, so the reminder stays on screen until you click it.
+3. Make sure **Focus** (Do Not Disturb) is off at your reminder time, or add Chrome to the apps allowed during Focus.
+
+![Mac: System Settings, Notifications, Google Chrome: allow notifications and choose Alerts](app/static/guide/mac-notifications.svg)
+
+### Step 9. Keep Chrome running
+
+On a Mac, closing Chrome's last window with the red **●** button **doesn't quit Chrome**. It keeps running (you'll
+see a dot under its Dock icon), and the reminder can still appear. **⌘ Q** quits Chrome completely, and then no
+reminder shows until you open it again.
+
+- In Chrome, open `chrome://settings/system` and turn on **Continue running background apps when Google Chrome is
+  closed**.
+- Optional: to open Chrome automatically when you log in, go to **System Settings → General → Login Items** and add
+  **Google Chrome** with the **+** button.
+
+![Mac: keep Chrome running in the background so the end-of-day reminder can appear](app/static/guide/mac-chrome-running.svg)
+
+### Step 10. Optional: match your Mac's light or dark look
+
+Nova can follow your Mac's appearance. On Nova's **Profile → Appearance**, pick **💻 Match my computer**. When you
+switch your Mac between Light and Dark (**System Settings → Appearance**), Nova switches too.
+
+### Mac troubleshooting
+
+**"Load unpacked" opened a window but I can't find the folder.**
+Press **⇧ ⌘ G**, type `~/Documents/nova-extension` (or `~/nova-extension` if you used your Home folder), press
+**Return**, then click **Select**.
+
+**The Select button is greyed out.**
+You clicked a file inside the folder (such as `manifest.json`). Click the `nova-extension` **folder** itself, then
+**Select**.
+
+**I downloaded with Safari and there's no zip file.**
+Safari may unzip downloads by itself. If a `nova-extension` folder is already in Downloads, use that one.
+
+**The extension stopped working after my Mac freed up space.**
+See the iCloud note in Step 4. Move `nova-extension` to your Home folder, then on `chrome://extensions` click
+**Remove** on Nova, click **Load unpacked** and choose the folder in its new place. Get a new connection code.
+
+**No reminder at the end of the day.**
+Check Steps 8 and 9: notifications allowed with **Alerts**, Focus off, and Chrome still running (not quit with ⌘ Q).
+
+**Can I use Safari for applying?**
+You can use your Nova website in Safari, but applications are recorded only in Chrome, Edge or Brave.
+
+---
+
 ## 1. What you need
 
 - A **computer** (Windows, Mac, Linux or Chromebook). The extension does not work on phones or tablets.
-- **Google Chrome**. Microsoft Edge and Brave work too, since they run Chrome extensions.
+- **Google Chrome** (Windows or Mac). Microsoft Edge and Brave work too, since they run Chrome extensions. Safari
+  and Firefox can open your Nova website, but can't run the extension that records applications.
 - The **link to your Nova website**, from whoever shared it with you (for example `https://nova-xxxx.onrender.com`).
 - Your resume as a **PDF or Word (.docx)** file, up to 5 MB.
 
@@ -64,6 +213,9 @@ each computer you use.
 
 The extension isn't in the Chrome Web Store, so you install it from a folder. It takes about two minutes and you
 only do it once. Each step has a picture for **Windows** and for **Mac**. The step to click is circled in red.
+
+> **On a Mac?** [Setting up on a Mac](#setting-up-on-a-mac-step-by-step) covers the same steps with every Mac click
+> and shortcut, plus notifications and iCloud.
 
 ### 4a. Download and unzip
 

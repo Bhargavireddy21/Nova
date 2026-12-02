@@ -242,12 +242,102 @@ def reminder(mac):
 
 
 
+# ---------- Mac only ----------
+ARROW = ('<defs><marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+         f'<path d="M0 0 L10 5 L0 10 z" fill="{ACCENT}"/></marker></defs>')
+
+
+def chrome_logo(x, y, r=22):
+    return (f'<circle cx="{x}" cy="{y}" r="{r}" fill="#ea4335"/>'
+            f'<path d="M{x} {y} L{x - r * .87} {y + r * .5} A{r} {r} 0 0 0 {x + r * .87} {y + r * .5} z" fill="#34a853"/>'
+            f'<path d="M{x} {y} L{x + r * .87} {y + r * .5} A{r} {r} 0 0 0 {x} {y - r} z" fill="#fbbc05"/>'
+            f'<circle cx="{x}" cy="{y}" r="{r * .45}" fill="#fff"/><circle cx="{x}" cy="{y}" r="{r * .35}" fill="#4285f4"/>')
+
+
+def mac_install_chrome():
+    b = mac_window(40, 24, 560, 280, "Google Chrome")
+    b += chrome_logo(170, 150, 34) + text(170, 210, "Google Chrome", 13, INK, 600, "middle")
+    b += folder_icon(450, 128) + f'<rect x="447" y="125" width="46" height="40" rx="6" fill="none"/>'
+    b += text(470, 210, "Applications", 13, INK, 600, "middle")
+    b += ARROW + f'<path d="M222 150 h190" stroke="{ACCENT}" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#m)"/>'
+    b += text(316, 138, "drag", 12, ACCENT, 700, "middle")
+    b += ring(116, 108, 108, 114, 2) + cursor(190, 160)
+    b += text(320, 256, "Drag Chrome onto the Applications folder, then eject the installer", 12, MUTED, 500, "middle")
+    b += caption("① Open googlechrome.dmg  ② drag Chrome to Applications  ③ open it from Launchpad")
+    return svg(b, "Mac: install Google Chrome by dragging it into the Applications folder")
+
+
+def mac_move_folder():
+    b = mac_window(24, 20, 592, 292, "Downloads")
+    b += f'<rect x="25" y="50" width="150" height="261" fill="#f1f5f9"/>'
+    b += text(38, 72, "Favourites", 10, MUTED, 700)
+    for i, (name, hi) in enumerate([("Recents", 0), ("Applications", 0), ("Desktop", 0), ("Documents", 1), ("Downloads", 0)]):
+        yy = 96 + i * 26
+        if name == "Downloads":
+            b += f'<rect x="31" y="{yy - 16}" width="138" height="22" rx="5" fill="#dbe3ee"/>'
+        b += text(44, yy, name, 12, INK, 700 if hi else 400)
+    b += ring(34, 158, 132, 22, 2)
+    b += folder_icon(300, 92) + text(320, 154, "nova-extension", 12, INK, 600, "middle")
+    b += folder_icon(450, 92, True) + text(470, 154, "nova-extension.zip", 12, MUTED, 400, "middle")
+    b += ring(266, 84, 108, 80, 1)
+    b += ARROW + f'<path d="M296 140 C 240 170, 210 170, 172 170" stroke="{ACCENT}" stroke-width="3" fill="none" stroke-dasharray="7 5" marker-end="url(#m)"/>'
+    b += cursor(176, 166)
+    b += text(400, 210, "Hold ⌘ Command while you drag", 12, ACCENT, 700, "middle")
+    b += text(400, 228, "to move it (not copy it)", 12, ACCENT, 700, "middle")
+    b += text(400, 268, "The zip file can go in the Bin afterwards.", 12, MUTED, 400, "middle")
+    b += caption("① Find the nova-extension folder in Downloads  ② drag it onto Documents in the sidebar")
+    return svg(b, "Mac: in Finder, drag the nova-extension folder from Downloads onto Documents")
+
+
+def mac_notifications():
+    b = mac_window(24, 20, 592, 300, "Notifications")
+    b += f'<rect x="25" y="50" width="160" height="269" fill="#f1f5f9"/>'
+    for i, (name, hi) in enumerate([("Wi-Fi", 0), ("Bluetooth", 0), ("Notifications", 1), ("Sound", 0), ("Focus", 0), ("Appearance", 0)]):
+        yy = 80 + i * 26
+        if hi:
+            b += f'<rect x="31" y="{yy - 16}" width="148" height="22" rx="5" fill="{ACCENT}"/>'
+        b += text(44, yy, name, 12, "#fff" if hi else INK, 600 if hi else 400)
+    b += ring(31, 116, 148, 22, 1)
+    b += chrome_logo(218, 76, 12) + text(240, 81, "Google Chrome", 14, INK, 700)
+    b += rect(204, 100, 396, 40, "#fff", LINE, 8) + text(218, 125, "Allow notifications", 13, INK, 600) + toggle(552, 111)
+    b += ring(548, 107, 42, 26, 2)
+    b += text(218, 164, "Alert style", 12, MUTED, 600)
+    for i, (name, hi) in enumerate([("None", 0), ("Banners", 0), ("Alerts", 1)]):
+        x = 218 + i * 126
+        b += rect(x, 174, 112, 64, SOFT if hi else "#fff", ACCENT if hi else LINE, 8, 2 if hi else 1)
+        b += rect(x + 18, 186, 76, 18, "#fff", LINE, 4) if name != "None" else ""
+        b += text(x + 56, 228, name, 12, INK, 700 if hi else 400, "middle")
+    b += ring(470, 174, 112, 64, 3)
+    b += text(218, 266, "Alerts stay on screen until you click them.", 12, MUTED)
+    b += caption("Apple menu  → System Settings → Notifications → Google Chrome")
+    return svg(b, "Mac: System Settings, Notifications, Google Chrome: allow notifications and choose Alerts")
+
+
+def mac_chrome_running():
+    b = browser(24, 20, 592, 230, "chrome://settings/system", True)
+    b += text(48, 82, "System", 16, INK, 700)
+    b += rect(48, 96, 544, 44, "#fff", LINE, 8) + text(62, 123, "Continue running background apps when Google Chrome is closed", 12, INK, 600)
+    b += toggle(548, 109) + ring(544, 105, 42, 26, 1)
+    b += rect(48, 150, 544, 44, "#fff", LINE, 8) + text(62, 177, "Use graphics acceleration when available", 12, MUTED) + toggle(548, 163)
+    b += rect(170, 266, 300, 44, "#0f172a", "#0f172a", 12)
+    for i in range(5):
+        b += f'<rect x="{186 + i * 40}" y="{274}" width="28" height="28" rx="7" fill="#334155"/>'
+    b += chrome_logo(400, 288, 13) + f'<circle cx="400" cy="306" r="2.4" fill="#e2e8f0"/>'
+    b += ring(384, 272, 32, 36, 2)
+    b += text(484, 286, "A dot under Chrome", 11, INK, 700) + text(484, 301, "= still running", 11, INK, 600)
+    b += caption("Close windows with the red button, not ⌘Q, so the reminder can still appear")
+    return svg(b, "Mac: keep Chrome running in the background so the end-of-day reminder can appear")
+
+
+
 FILES = {
     "unzip-windows.svg": unzip_windows(), "unzip-mac.svg": unzip_mac(),
     "extensions-windows.svg": extensions_page(False), "extensions-mac.svg": extensions_page(True),
     "select-folder-windows.svg": pick_folder_windows(), "select-folder-mac.svg": pick_folder_mac(),
     "pin-windows.svg": pin(False), "pin-mac.svg": pin(True),
     "connect.svg": connect(), "recorded.svg": recorded(),
+    "mac-install-chrome.svg": mac_install_chrome(), "mac-move-folder.svg": mac_move_folder(),
+    "mac-notifications.svg": mac_notifications(), "mac-chrome-running.svg": mac_chrome_running(),
     "reminder-windows.svg": reminder(False), "reminder-mac.svg": reminder(True),
 }
 for name, content in FILES.items():

@@ -705,3 +705,5 @@ a.file-chip:hover { border-color: var(--accent); text-decoration: none; }
 .month-day[open] summary::before { transform: rotate(90deg); }
 .month-day summary a { margin-left: auto; font-weight: 500; }
 .month-day .table-wrap { margin-top: 10px; }
+.guide h3 { text-transform: none; letter-spacing: -.005em; font-size: 1.08rem; }
+.guide h2, .guide h3 { scroll-margin-top: 76px; }
