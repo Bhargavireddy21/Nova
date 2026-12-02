@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Welcome' if welcome else 'Profile' }} · Job Hunt{% endblock %}
+{% block content %}
+<section class="card profile">
+  {% if welcome %}
+    <h1>Welcome! Tell us what you're looking for</h1>
+    <p class="muted">This sets up your dashboard and daily goal. Next you'll add the Chrome extension that records your
+      applications for you. You can change all of this any time under Profile.</p>
+  {% else %}
+    <h1>Your profile</h1>
+    <p class="muted">Your dashboard, daily goal and skill insights use these answers.</p>
+  {% endif %}
+
+  <form method="post" action="/profile" class="profile-form" enctype="multipart/form-data">
+    <fieldset>
+      <legend><span class="step">1</span> About you</legend>
+      <div class="grid">
+        <label>Your name <input name="full_name" value="{{ profile.full_name or '' }}" placeholder="Optional"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend><span class="step">2</span> What role are you looking for?</legend>
+      <div class="grid">
+        <label class="full">Target role
+          <input name="target_role" value="{{ profile.target_role or '' }}" list="role-ideas"
+                 placeholder="e.g. Data Engineer" required autofocus>
+          <datalist id="role-ideas">
+            {% for r in ['Data Engineer', 'Junior Data Engineer', 'Analytics Engineer', 'Data Analyst',
+                         'Business Intelligence Analyst', 'Big Data Engineer', 'Cloud Data Engineer',
+                         'Machine Learning Engineer', 'Software Engineer', 'Data Scientist'] %}
+            <option value="{{ r }}">{% endfor %}
+          </datalist>
+        </label>
+        <div class="full">
+          <span class="field-label">Experience level</span>
+          <div class="choices">
+            {% for lv in levels %}
+            <label class="choice"><input type="radio" name="experience_level" value="{{ lv }}"
+              {{ 'checked' if lv == profile.experience_level }}> {{ lv }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="full">
+          <span class="field-label">Job type</span>
+          <div class="choices">
+            {% for jt in job_types %}
+            <label class="choice"><input type="radio" name="job_type" value="{{ jt }}"
+              {{ 'checked' if jt == profile.job_type }}> {{ jt }}</label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend><span class="step">3</span> Where?</legend>
+      <div class="grid">
+        <label>Country
+          <select name="country">
+            {% for code, name in countries.items() %}
+            <option value="{{ code }}" {{ 'selected' if code == profile.country }}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>City / region <input name="location" value="{{ profile.location or '' }}" placeholder="e.g. Toronto (optional)"></label>
+        <label class="choice inline-check"><input type="checkbox" name="open_to_remote"
+          {{ 'checked' if profile.open_to_remote is none or profile.open_to_remote }}> Open to remote</label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend><span class="step">4</span> Your skills</legend>
+      <p class="muted small">Tap the ones you have. Your dashboard compares them with what employers ask for.</p>
+      <div class="chips">
+        {% for s in all_skills %}
+        <label class="chip"><input type="checkbox" name="skills" value="{{ s }}"
+          {{ 'checked' if s|lower in my_skills }}><span>{{ s }}</span></label>
+        {% endfor %}
+      </div>
+      <label class="full" style="margin-top:12px">Other skills (comma separated)
+        <input name="other_skills" value="{{ other_skills }}" placeholder="e.g. Informatica, SSIS"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend><span class="step">5</span> Resume{{ 's' if resumes }}</legend>
+      {% if resumes %}<p class="small muted">You have {{ resumes|length }} resume{{ 's' if resumes|length != 1 }} saved; manage them below.</p>{% endif %}
+      <label>{{ 'Add another resume' if resumes else 'Upload your resume' }} (PDF or Word, up to 5 MB each)
+        <input type="file" name="resume" accept=".pdf,.docx" multiple></label>
+      <p class="muted small">Stored privately in your account. The skills we find are added to your profile, and each
+        application records which resume you sent.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend><span class="step">6</span> Expected pay</legend>
+      <div class="grid">
+        <label>Lowest pay you'd accept
+          <input name="expected_pay" inputmode="numeric" value="{{ '{:,}'.format(profile.expected_pay) if profile.expected_pay else '' }}"
+                 placeholder="e.g. 70,000"></label>
+        <label>Per
+          <select name="pay_period">
+            <option value="year" {{ 'selected' if profile.pay_period != 'hour' }}>Year</option>
+            <option value="hour" {{ 'selected' if profile.pay_period == 'hour' }}>Hour</option>
+          </select></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend><span class="step">7</span> Daily goal</legend>
+      <label class="goal">Applications per day
+        <span class="goal-row">
+          <input type="range" name="daily_goal" min="1" max="30" value="{{ profile.daily_goal or 3 }}"
+                 oninput="this.nextElementSibling.textContent = this.value">
+          <output>{{ profile.daily_goal or 3 }}</output>
+        </span>
+      </label>
+    </fieldset>
+
+    <input type="hidden" name="timezone" id="tz" value="{{ profile.timezone or '' }}">
+    <script>try { document.getElementById('tz').value = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}</script>
+    <button type="submit">{{ 'Continue' if welcome else 'Save profile' }}</button>
+  </form>
+</section>
+
+{% if not welcome %}
+<section class="card profile" id="extension">
+  <h2>Chrome extension <span class="muted small">· records applications for you</span></h2>
+  <p class="muted small">Apply on LinkedIn, Indeed, Workday, Greenhouse, Lever and other job sites as usual. When the site
+    confirms your application, the extension saves the role, company, location, description, pay and the resume you
+    attached, under today's date. On any other page, click the extension and press <strong>Record application</strong>.</p>
+
+  {% if new_code %}
+  <div class="connect-code">
+    <p><strong>Your connection code</strong> (shown only once). Paste it into the extension:</p>
+    <div class="code-row">
+      <input id="code" readonly value="{{ new_code }}" onclick="this.select()">
+      <button type="button" class="secondary" onclick="navigator.clipboard.writeText(document.getElementById('code').value); this.textContent='Copied'">Copy</button>
+    </div>
+  </div>
+  {% endif %}
+
+  <ol class="steps">
+    <li><a class="button secondary small-btn" href="/extension.zip">Download the extension</a> and unzip it.</li>
+    <li>In Chrome open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong> (top right), click
+      <strong>Load unpacked</strong> and choose the <code>job-hunt-extension</code> folder.</li>
+    <li>Pin it (puzzle icon → pin), click it, and paste a connection code.
+      <form method="post" action="/extension/connect" class="inline"><button class="small-btn">Get a connection code</button></form></li>
+  </ol>
+
+  {% if tokens %}
+  <h3>Connected browsers</h3>
+  <ul class="list">
+    {% for t in tokens %}
+    <li class="recent">
+      <span>Connected {{ t.created_at.strftime('%b %d, %Y') }}
+        <span class="muted small">· {{ 'last used ' ~ t.last_used_at.strftime('%b %d, %H:%M') ~ ' UTC' if t.last_used_at else 'not used yet' }}</span></span>
+      <form method="post" action="/extension/tokens/{{ t.id }}/revoke" class="inline"
+            onsubmit="return confirm('Disconnect this browser? Its extension will stop recording.')"><button class="danger small-btn">Disconnect</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="card profile" id="resumes">
+  <div class="card-head">
+    <h2>Resumes</h2>
+    <form method="post" action="/resumes" enctype="multipart/form-data" class="inline">
+      <label class="button secondary small-btn file-btn">Upload resume
+        <input type="file" name="files" accept=".pdf,.docx" multiple onchange="this.form.submit()"></label>
+    </form>
+  </div>
+  {% if resumes %}
+  <ul class="list">
+    {% for r in resumes %}
+    <li class="recent">
+      <span>
+        <a href="/resumes/{{ r.id }}" target="_blank" rel="noopener">{{ r.filename }}</a>
+        {% if r.is_default %}<span class="badge status-applied">Default</span>{% endif %}
+        <span class="muted small">· added {{ r.uploaded_at.strftime('%b %d, %Y') }} · sent with {{ resume_use.get(r.id, 0) }} application{{ 's' if resume_use.get(r.id, 0) != 1 }}</span>
+      </span>
+      <span class="update-actions">
+        {% if not r.is_default %}
+        <form method="post" action="/resumes/{{ r.id }}/default" class="inline"><button class="secondary small-btn">Make default</button></form>
+        {% endif %}
+        <form method="post" action="/resumes/{{ r.id }}/delete" class="inline"
+              onsubmit="return confirm('Delete this resume? Applications that used it keep their record but lose the file.')">
+          <button class="danger small-btn">Delete</button></form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted small">The default resume is recorded when a site uses a resume it already has on file (like LinkedIn
+    Easy Apply). When you attach a file on an application form, the extension records that exact file.</p>
+  {% else %}
+  <p class="muted small">No resumes yet. Upload the ones you use. The extension also saves any resume you attach while applying.</p>
+  {% endif %}
+</section>
+
+<section class="card profile">
+  <h2>Inbox updates</h2>
+  {% if gmail_account %}
+    <p>Connected to <strong>{{ gmail_account.email }}</strong>
+      <span class="muted small">· last checked {{ gmail_account.last_checked.strftime('%b %d, %H:%M') ~ ' UTC' if gmail_account.last_checked else 'not yet' }}</span></p>
+    {% if gmail_account.last_error %}<p class="error">{{ gmail_account.last_error }}</p>{% endif %}
+    <p class="muted small">We check every few minutes for replies from companies you've applied to, update the status
+      (Applied, Interview, Offer, Rejected) and show you what changed on your dashboard. We only keep the subject and
+      preview of emails that changed something; the rest of your inbox is never stored.</p>
+    <div class="actions">
+      <form method="post" action="/gmail/sync" class="inline"><button class="secondary">Check now</button></form>
+      <form method="post" action="/gmail/disconnect" class="inline"
+            onsubmit="return confirm('Disconnect Gmail? Statuses will no longer update from your inbox.')">
+        <button class="danger">Disconnect Gmail</button></form>
+    </div>
+  {% elif gmail_enabled %}
+    <p class="muted small">Connect Gmail with read-only access and your application statuses update automatically when
+      companies reply. You'll see every change on your dashboard and can undo it.</p>
+    <a class="button" href="/gmail/connect">Connect Gmail</a>
+  {% else %}
+    <p class="muted small">Gmail connection isn't set up on this server yet.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

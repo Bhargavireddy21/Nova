@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Applications · Job Hunt{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Applications</h1>
+    <p class="muted">{{ total }} recorded{% if day %} · showing {{ 'today' if day == today else day.strftime('%A, %B %d, %Y') }}{% endif %}</p>
+  </div>
+  <div class="head-actions">
+    <form method="get" action="/tracker" class="inline day-picker">
+      {% if current %}<input type="hidden" name="status" value="{{ current }}">{% endif %}
+      <input type="date" name="day" value="{{ day or '' }}" max="{{ today }}" onchange="this.form.submit()" aria-label="Show one day">
+    </form>
+    {% if day %}<a class="button secondary" href="/tracker{{ '?status=' ~ current if current }}">All days</a>{% endif %}
+    <a class="button secondary" href="/tracker/export.csv">Export CSV</a>
+  </div>
+</div>
+
+<nav class="tabs">
+  {% set dq = '&day=' ~ day if day else '' %}
+  <a href="/tracker{{ '?day=' ~ day if day }}" class="{{ 'active' if not current }}">All <span>{{ total }}</span></a>
+  {% for st in statuses %}
+  <a href="/tracker?status={{ st }}{{ dq }}" class="{{ 'active' if current == st }}">{{ st }} <span>{{ counts.get(st, 0) }}</span></a>
+  {% endfor %}
+</nav>
+
+{% if groups %}
+  {% for d, rows in groups %}
+  <section class="day-group">
+    <h2 class="day-head">
+      {% if d is none %}Saved, not applied yet
+      {% elif d == today %}Today <span class="muted">· {{ d.strftime('%A, %B %d') }}</span>
+      {% else %}{{ d.strftime('%A, %B %d, %Y') }}{% endif %}
+      <span class="day-count">{{ rows|length }}</span>
+    </h2>
+    <div class="table-wrap card">
+    <table>
+      <thead>
+        <tr><th>Role</th><th>Company</th><th>Location</th><th>Pay</th><th>Resume sent</th><th>Status</th><th>From</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for a in rows %}
+        <tr>
+          <td>
+            {% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer" title="Open the job posting">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}
+            {% if a.skills %}<div class="small muted">{{ a.skills }}</div>{% endif %}
+            {% if a.notes %}<div class="small notes">📝 {{ a.notes }}</div>{% endif %}
+          </td>
+          <td>{{ a.company }}</td>
+          <td>{{ a.location }}</td>
+          <td class="nowrap">{{ a.salary }}</td>
+          <td>{% if a.resume_id and resumes.get(a.resume_id) %}<a href="/resumes/{{ a.resume_id }}" target="_blank" rel="noopener">📄 {{ resumes[a.resume_id].filename }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td>
+            <form method="post" action="/applications/{{ a.id }}/status" class="inline">
+              <input type="hidden" name="back" value="/tracker?{{ 'status=' ~ current ~ '&' if current }}{{ 'day=' ~ day if day }}">
+              <select name="status" class="status-{{ a.status|lower }}" onchange="this.form.submit()" aria-label="Status">
+                {% for st in statuses %}<option {{ 'selected' if st == a.status }}>{{ st }}</option>{% endfor %}
+              </select>
+              <noscript><button type="submit">Set</button></noscript>
+            </form>
+          </td>
+          <td class="muted small nowrap">{{ a.source or '–' }}</td>
+          <td class="nowrap"><a href="/applications/{{ a.id }}">Details</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endfor %}
+{% else %}
+<div class="empty card">
+  {% if day %}
+  <p class="muted">No applications on {{ day.strftime('%B %d, %Y') }}.</p>
+  {% else %}
+  <h2>No applications yet</h2>
+  <p class="muted">With the <a href="/profile#extension">Chrome extension</a> on, every job you apply to is recorded here
+    automatically, grouped by day, with the resume you sent.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<details class="card add">
+  <summary>Add an application by hand</summary>
+  <form method="post" action="/applications/add" class="grid">
+    <label>Role <input name="title" required></label>
+    <label>Company <input name="company"></label>
+    <label>Location <input name="location"></label>
+    <label>Job link <input name="url" type="url" placeholder="https://..."></label>
+    <label>Pay <input name="salary" placeholder="e.g. 75,000 / year"></label>
+    <label>Status
+      <select name="status">{% for st in statuses %}<option {{ 'selected' if st == 'Applied' }}>{{ st }}</option>{% endfor %}</select>
+    </label>
+    <label>Applied on <input name="applied_on" type="date" value="{{ today }}" max="{{ today }}"></label>
+    <label>Resume sent
+      <select name="resume_id">
+        <option value="">None</option>
+        {% for r in resume_list %}<option value="{{ r.id }}" {{ 'selected' if r.is_default }}>{{ r.filename }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="full">Notes <textarea name="notes" rows="2"></textarea></label>
+    <button type="submit">Add</button>
+  </form>
+</details>
+{% endblock %}

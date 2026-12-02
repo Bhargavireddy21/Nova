@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Job Hunt – Application Recorder",
+  "short_name": "Job Hunt",
+  "version": "1.0.0",
+  "description": "Records every job you apply to (role, company, description and the resume you sent) in your Job Hunt tracker.",
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Job Hunt",
+    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" }
+  },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "https://*.onrender.com/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.linkedin.com/*",
+        "https://*.indeed.com/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://*.myworkdaysite.com/*",
+        "https://boards.greenhouse.io/*",
+        "https://job-boards.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://jobs.ashbyhq.com/*",
+        "https://*.smartrecruiters.com/*",
+        "https://*.icims.com/*",
+        "https://www.glassdoor.com/*",
+        "https://www.glassdoor.ca/*",
+        "https://www.ziprecruiter.com/*",
+        "https://wellfound.com/*",
+        "https://*.bamboohr.com/*",
+        "https://apply.workable.com/*",
+        "https://*.jobvite.com/*",
+        "https://*.taleo.net/*",
+        "https://*.successfactors.com/*",
+        "https://*.recruitee.com/*",
+        "https://*.breezy.hr/*"
+      ],
+      "js": ["extract.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

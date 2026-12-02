@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Job Hunt</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="icons/icon48.png" alt="" width="22" height="22"> Job Hunt</div>
+    <a id="dashboard" href="#" target="_blank" hidden>Dashboard ↗</a>
+  </header>
+
+  <!-- Not connected yet -->
+  <section id="connect" hidden>
+    <h1>Connect to your tracker</h1>
+    <p class="muted">In Job Hunt, open <strong>Profile → Chrome extension</strong>, click <strong>Get a connection code</strong>, and paste it here.</p>
+    <textarea id="code" rows="3" placeholder="Paste your connection code"></textarea>
+    <button id="connectBtn" class="primary">Connect</button>
+    <p id="connectError" class="error" hidden></p>
+  </section>
+
+  <!-- Connected -->
+  <section id="main" hidden>
+    <div class="today">
+      <div><span class="label">Applied today</span><span class="value"><span id="todayCount">0</span><small> / <span id="goal">3</span></small></span></div>
+      <div class="progress"><span id="progress"></span></div>
+    </div>
+
+    <div id="noJob" class="muted center" hidden>Open a job posting or application page to record it.</div>
+
+    <form id="jobForm" hidden>
+      <div id="tracked" class="tracked" hidden></div>
+      <label>Role <input id="title" required></label>
+      <div class="row">
+        <label>Company <input id="company"></label>
+        <label>Location <input id="location"></label>
+      </div>
+      <label>Resume sent
+        <select id="resume"></select>
+      </label>
+      <p class="muted small" id="details"></p>
+      <div class="buttons">
+        <button type="submit" class="primary" id="applyBtn">Record as applied</button>
+        <button type="button" id="saveBtn">Save for later</button>
+      </div>
+      <p id="result" class="result" hidden></p>
+    </form>
+
+    <footer>
+      <label class="toggle"><input type="checkbox" id="auto"> Record automatically on job sites</label>
+      <button id="disconnect" class="link">Disconnect</button>
+    </footer>
+  </section>
+  <script src="popup.js"></script>
+</body>
+</html>

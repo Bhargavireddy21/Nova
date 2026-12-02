@@ -1,0 +1,16 @@
+{% extends "_auth.html" %}
+{% block title %}Sign up · Job Hunt{% endblock %}
+{% block auth %}
+<section class="auth-card">
+  <h1>Create your account</h1>
+  <p class="muted">Free, and takes under a minute. Next we'll ask about the role you want.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/signup" class="stack">
+    <label>Email <input type="email" name="email" value="{{ email or '' }}" autocomplete="email" required autofocus></label>
+    <label>Password <input type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+      <small class="muted">At least 8 characters.</small></label>
+    <button type="submit" class="block">Create account</button>
+  </form>
+  <p class="muted center">Already have an account? <a href="/login">Log in</a></p>
+</section>
+{% endblock %}

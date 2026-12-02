@@ -1,0 +1,850 @@
+import csv
+import io
+import json
+import secrets
+import zipfile
+from collections import Counter
+from contextlib import asynccontextmanager
+from datetime import date, timedelta
+from pathlib import Path
+from zoneinfo import available_timezones
+
+import bcrypt
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import api, config, gmail, jobs, sync
+from . import resume as resume_mod
+from .db import (
+    EXPERIENCE_LEVELS,
+    JOB_TYPES,
+    STATUSES,
+    ApiToken,
+    Application,
+    EmailEvent,
+    GmailAccount,
+    Profile,
+    Resume,
+    SessionLocal,
+    User,
+    get_db,
+    init_db,
+)
+
+BASE = Path(__file__).parent
+EXTENSION_DIR = BASE.parent / "extension"
+TIMEZONES = available_timezones()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    scheduler = sync.Scheduler()
+    scheduler.start()
+    yield
+    scheduler.stop()
+
+
+app = FastAPI(title="Job Hunt", lifespan=lifespan)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=config.SECRET_KEY,
+    same_site="lax",
+    https_only=config.SECURE_COOKIES,
+    max_age=60 * 60 * 24 * 14,
+)
+# The Chrome extension calls /api with a bearer token (no cookies), so allowing extension origins is safe.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"chrome-extension://[a-p]{32}",
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+    allow_credentials=False,
+)
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+app.include_router(api.router)
+templates = Jinja2Templates(directory=BASE / "templates")
+
+
+def _localtime(dt, tzname: str = "UTC", fmt: str = "%H:%M") -> str:
+    """Show a stored UTC time in the user's own time zone."""
+    if dt is None:
+        return ""
+    from datetime import timezone as _tz
+    from zoneinfo import ZoneInfo
+
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=_tz.utc)
+    try:
+        dt = dt.astimezone(ZoneInfo(tzname or "UTC"))
+    except Exception:
+        pass
+    return dt.strftime(fmt)
+
+
+templates.env.filters["localtime"] = _localtime
+
+
+# ---------- helpers ----------
+
+def flash(request: Request, message: str) -> None:
+    request.session["flash"] = message
+
+
+def render(request: Request, name: str, user: User | None = None, **ctx):
+    alerts = 0
+    if user is not None:
+        with SessionLocal() as s:
+            alerts = s.scalar(
+                select(func.count()).select_from(EmailEvent).where(EmailEvent.user_id == user.id, EmailEvent.seen.is_(False))
+            ) or 0
+    ctx.update(user=user, flash=request.session.pop("flash", None), statuses=STATUSES, alerts=alerts)
+    return templates.TemplateResponse(request, name, ctx)
+
+
+def redirect(url: str) -> RedirectResponse:
+    return RedirectResponse(url, status_code=303)
+
+
+def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    uid = request.session.get("uid")
+    user = db.get(User, uid) if uid else None
+    if user is None:
+        request.session.pop("uid", None)
+        raise HTTPException(status_code=303, headers={"Location": "/login"})
+    return user
+
+
+def owned_application(app_id: int, user: User, db: Session) -> Application:
+    item = db.get(Application, app_id)
+    if item is None or item.user_id != user.id:
+        raise HTTPException(status_code=404)
+    return item
+
+
+def safe_url(url: str) -> str:
+    url = (url or "").strip()
+    return url if url.startswith(("https://", "http://")) else ""
+
+
+def safe_back(back: str, default: str) -> str:
+    # Only allow redirects to our own pages.
+    return back if back.startswith(("/tracker", "/dashboard", "/applications/")) and not back.startswith("//") else default
+
+
+def skill_key(s: str) -> str:
+    return s.strip().lower()
+
+
+def user_resumes(db: Session, user_id: int) -> list[Resume]:
+    return list(db.scalars(select(Resume).where(Resume.user_id == user_id).order_by(Resume.uploaded_at.desc())))
+
+
+def owned_resume_id(db: Session, user_id: int, value: str) -> int | None:
+    try:
+        rid = int(value)
+    except (TypeError, ValueError):
+        return None
+    r = db.get(Resume, rid)
+    return r.id if r and r.user_id == user_id else None
+
+
+def parse_date(value: str) -> date | None:
+    try:
+        return date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+
+
+# ---------- auth ----------
+
+@app.get("/")
+def home(request: Request):
+    return redirect("/dashboard" if request.session.get("uid") else "/login")
+
+
+@app.get("/signup")
+def signup_form(request: Request):
+    return render(request, "signup.html")
+
+
+@app.post("/signup")
+def signup(
+    request: Request,
+    email: str = Form(...),
+    password: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    email = email.strip().lower()
+    error = None
+    if "@" not in email or len(email) > 255:
+        error = "Enter a valid email address."
+    elif not 8 <= len(password.encode()) <= 72:
+        error = "Password must be 8 to 72 characters."
+    elif db.scalar(select(User).where(User.email == email)):
+        error = "An account with that email already exists. Log in instead."
+    if error:
+        return render(request, "signup.html", error=error, email=email)
+
+    user = User(email=email, password_hash=bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode())
+    db.add(user)
+    db.commit()
+    request.session.clear()
+    request.session["uid"] = user.id
+    return redirect("/profile?welcome=1")
+
+
+@app.get("/login")
+def login_form(request: Request):
+    return render(request, "login.html")
+
+
+@app.post("/login")
+def login(
+    request: Request,
+    email: str = Form(...),
+    password: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    email = email.strip().lower()
+    user = db.scalar(select(User).where(User.email == email))
+    pw = password.encode()
+    if user is None or len(pw) > 72 or not bcrypt.checkpw(pw, user.password_hash.encode()):
+        return render(request, "login.html", error="Wrong email or password.", email=email)
+    request.session.clear()
+    request.session["uid"] = user.id
+    return redirect("/dashboard" if db.get(Profile, user.id) else "/profile?welcome=1")
+
+
+@app.post("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return redirect("/login")
+
+
+# ---------- profile ----------
+
+@app.get("/profile")
+def profile_form(
+    request: Request,
+    welcome: int = 0,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    profile = db.get(Profile, user.id) or Profile(country=config.DEFAULT_COUNTRY, daily_goal=3, job_type="Full-time")
+    mine = {skill_key(s) for s in profile.skill_list}
+    known = {skill_key(s) for s in jobs.SKILL_PATTERNS}
+    resumes = user_resumes(db, user.id)
+    used = Counter(
+        db.scalars(select(Application.resume_id).where(Application.user_id == user.id, Application.resume_id.is_not(None)))
+    )
+    tokens = list(db.scalars(select(ApiToken).where(ApiToken.user_id == user.id).order_by(ApiToken.created_at.desc())))
+    return render(
+        request,
+        "profile.html",
+        user=user,
+        profile=profile,
+        welcome=bool(welcome) or db.get(Profile, user.id) is None,
+        my_skills=mine,
+        all_skills=list(jobs.SKILL_PATTERNS),
+        other_skills=", ".join(s for s in profile.skill_list if skill_key(s) not in known),
+        resumes=resumes,
+        resume_use=used,
+        tokens=tokens,
+        new_code=request.session.pop("new_code", None),
+        gmail_account=db.get(GmailAccount, user.id),
+        gmail_enabled=config.GMAIL_ENABLED,
+        countries=config.COUNTRIES,
+        levels=EXPERIENCE_LEVELS,
+        job_types=JOB_TYPES,
+    )
+
+
+@app.post("/profile")
+async def save_profile(
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    form = await request.form()
+    target_role = str(form.get("target_role", "")).strip()[:200]
+    if not target_role:
+        flash(request, "Tell us the role you're looking for.")
+        return redirect("/profile?welcome=1")
+
+    picked = [s for s in form.getlist("skills") if s in jobs.SKILL_PATTERNS]
+    extra = [s.strip()[:40] for s in str(form.get("other_skills", "")).split(",") if s.strip()]
+    seen, skills = set(), []
+    for s in picked + extra:
+        if skill_key(s) not in seen:
+            seen.add(skill_key(s))
+            skills.append(s)
+
+    country = str(form.get("country", ""))
+    level = str(form.get("experience_level", ""))
+    job_type = str(form.get("job_type", ""))
+    try:
+        goal = min(max(int(form.get("daily_goal", 3)), 1), 50)
+    except ValueError:
+        goal = 3
+
+    profile = db.get(Profile, user.id)
+    is_new = profile is None
+    if is_new:
+        profile = Profile(user_id=user.id)
+        db.add(profile)
+    profile.full_name = str(form.get("full_name", "")).strip()[:120]
+    profile.target_role = target_role
+    profile.experience_level = level if level in EXPERIENCE_LEVELS else ""
+    profile.job_type = job_type if job_type in JOB_TYPES else "Any"
+    profile.country = country if country in config.COUNTRIES else config.DEFAULT_COUNTRY
+    profile.location = str(form.get("location", "")).strip()[:200]
+    profile.open_to_remote = form.get("open_to_remote") == "on"
+    profile.daily_goal = goal
+    tz = str(form.get("timezone", ""))
+    if tz in TIMEZONES:
+        profile.timezone = tz
+    try:
+        pay = int(str(form.get("expected_pay", "")).replace(",", "").strip() or 0)
+    except ValueError:
+        pay = 0
+    profile.expected_pay = pay if 0 < pay < 10_000_000 else None
+    profile.pay_period = "hour" if form.get("pay_period") == "hour" else "year"
+
+    # Optional resume uploads: add them to the library and pick up the skills found in them.
+    message = None
+    for upload in form.getlist("resume"):
+        if not getattr(upload, "filename", ""):
+            continue
+        data = await upload.read(resume_mod.MAX_BYTES + 1)
+        try:
+            row, _ = resume_mod.store(db, user.id, upload.filename, data)
+        except resume_mod.ResumeError as exc:
+            message = str(exc)
+            continue
+        found = [s for s in jobs.extract_skills(row.text) if skill_key(s) not in seen]
+        seen.update(skill_key(s) for s in found)
+        skills += found
+        message = (f"Resume saved. Found and added these skills from it: {', '.join(found)}." if found
+                   else "Resume saved." if row.text else
+                   "Resume saved, but we couldn't read text from it (scanned PDF?). Pick your skills by hand.")
+    profile.skills = ", ".join(skills)
+    db.commit()
+    if is_new:
+        flash(request, "You're all set! Install the Chrome extension below and your applications will record themselves.")
+        return redirect("/profile#extension")
+    flash(request, message or "Profile saved.")
+    return redirect("/profile" if message and "Resume saved" not in message else "/dashboard")
+
+
+# ---------- resumes ----------
+
+@app.post("/resumes")
+async def upload_resumes(
+    request: Request,
+    files: list[UploadFile],
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    added, errors = 0, []
+    for f in files:
+        if not f.filename:
+            continue
+        try:
+            _, created = resume_mod.store(db, user.id, f.filename, await f.read(resume_mod.MAX_BYTES + 1))
+            added += created
+        except resume_mod.ResumeError as exc:
+            errors.append(f"{f.filename}: {exc}")
+    db.commit()
+    flash(request, "; ".join(errors) if errors else f"{added} resume{'s' if added != 1 else ''} added.")
+    return redirect("/profile#resumes")
+
+
+@app.get("/resumes/{resume_id}")
+def download_resume(resume_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.get(Resume, resume_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(status_code=404)
+    safe_name = "".join(c for c in row.filename if c.isalnum() or c in "._- ") or "resume"
+    return Response(
+        row.data,
+        media_type=row.content_type,
+        headers={"Content-Disposition": f'inline; filename="{safe_name}"', "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@app.post("/resumes/{resume_id}/default")
+def make_default_resume(request: Request, resume_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.get(Resume, resume_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(status_code=404)
+    for r in db.scalars(select(Resume).where(Resume.user_id == user.id)):
+        r.is_default = r.id == row.id
+    db.commit()
+    flash(request, f"{row.filename} is now your default resume.")
+    return redirect("/profile#resumes")
+
+
+@app.post("/resumes/{resume_id}/delete")
+def delete_resume(request: Request, resume_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.get(Resume, resume_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(status_code=404)
+    for a in db.scalars(select(Application).where(Application.resume_id == row.id)):
+        a.resume_id = None
+    was_default = row.is_default
+    db.delete(row)
+    db.flush()
+    if was_default:
+        newest = db.scalar(select(Resume).where(Resume.user_id == user.id).order_by(Resume.uploaded_at.desc()))
+        if newest:
+            newest.is_default = True
+    db.commit()
+    flash(request, f"Removed {row.filename}.")
+    return redirect("/profile#resumes")
+
+
+# ---------- Chrome extension ----------
+
+@app.post("/extension/connect")
+def extension_connect(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    token = api.new_token(db, user.id)
+    db.commit()
+    # Shown once on the next page load; only a hash is kept.
+    request.session["new_code"] = api.connection_code(token)
+    return redirect("/profile#extension")
+
+
+@app.post("/extension/tokens/{token_id}/revoke")
+def extension_revoke(request: Request, token_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.get(ApiToken, token_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(status_code=404)
+    db.delete(row)
+    db.commit()
+    flash(request, "Extension disconnected.")
+    return redirect("/profile#extension")
+
+
+@app.get("/extension.zip")
+def extension_zip():
+    """The Chrome extension, pre-set to this server's address."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for path in sorted(EXTENSION_DIR.rglob("*")):
+            if path.is_file():
+                z.write(path, Path("job-hunt-extension") / path.relative_to(EXTENSION_DIR))
+        z.writestr("job-hunt-extension/server.json", json.dumps({"app_url": config.BASE_URL}))
+    return Response(
+        buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="job-hunt-extension.zip"'},
+    )
+
+
+# ---------- dashboard ----------
+
+@app.get("/dashboard")
+def dashboard(
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    profile = db.get(Profile, user.id)
+    if profile is None:
+        return redirect("/profile?welcome=1")
+
+    items = list(
+        db.scalars(select(Application).where(Application.user_id == user.id).order_by(Application.updated_at.desc()))
+    )
+    counts = Counter(a.status for a in items)
+    applied = [a for a in items if a.status != "Saved"]
+    responded = counts["Interview"] + counts["Offer"] + counts["Rejected"]
+    today = api.user_today(profile)
+
+    # Applications sent per day, last 14 days.
+    per_day = Counter(a.applied_on for a in applied if a.applied_on)
+    days = [today - timedelta(days=i) for i in range(13, -1, -1)]
+    daily = [{"day": d, "count": per_day.get(d, 0)} for d in days]
+    day_max = max([d["count"] for d in daily] + [profile.daily_goal, 1])
+    done_today = per_day.get(today, 0)
+    this_week = sum(per_day.get(today - timedelta(days=i), 0) for i in range(7))
+    # Days in a row with at least one application (today counts once it has one).
+    start = today if done_today else today - timedelta(days=1)
+    streak = 0
+    while per_day.get(start - timedelta(days=streak), 0):
+        streak += 1
+
+    # Skills employers asked for across the jobs you applied to, vs your skills.
+    mine = {skill_key(s) for s in profile.skill_list}
+    demand = Counter(s.strip() for a in items for s in a.skills.split(",") if s.strip())
+    top_skills = [{"name": s, "count": n, "have": skill_key(s) in mine} for s, n in demand.most_common(10)]
+    skill_max = max([s["count"] for s in top_skills] + [1])
+
+    follow_ups = [a for a in items if a.status == "Applied" and a.applied_on and a.applied_on <= today - timedelta(days=7)]
+
+    pipeline = [{"status": st, "count": counts.get(st, 0)} for st in STATUSES]
+    pipe_max = max([p["count"] for p in pipeline] + [1])
+
+    resumes = {r.id: r for r in user_resumes(db, user.id)}
+    today_items = sorted((a for a in applied if a.applied_on == today),
+                         key=lambda a: a.applied_at or a.created_at, reverse=True)
+    extension_connected = (db.scalar(
+        select(func.count()).select_from(ApiToken).where(ApiToken.user_id == user.id)
+    ) or 0) > 0
+
+    # Email updates: changes made from the inbox that the user hasn't reviewed yet.
+    account = db.get(GmailAccount, user.id)
+    if account and config.GMAIL_ENABLED and sync.is_stale(account):
+        sync.sync_one_in_background(user.id)  # the app may have been asleep (free hosting)
+    by_id = {a.id: a for a in items}
+    updates = [
+        (e, by_id.get(e.application_id))
+        for e in db.scalars(
+            select(EmailEvent)
+            .where(EmailEvent.user_id == user.id, EmailEvent.seen.is_(False))
+            .order_by(EmailEvent.created_at.desc())
+        )
+    ]
+    return render(
+        request,
+        "dashboard.html",
+        user=user,
+        profile=profile,
+        updates=[(e, a) for e, a in updates if a is not None],
+        gmail_account=account,
+        gmail_enabled=config.GMAIL_ENABLED,
+        extension_connected=extension_connected,
+        total=len(items),
+        applied_count=len(applied),
+        interviews=counts["Interview"] + counts["Offer"],
+        offers=counts["Offer"],
+        response_rate=round(100 * responded / len(applied)) if applied else None,
+        done_today=done_today,
+        this_week=this_week,
+        streak=streak,
+        goal_pct=min(100, round(100 * done_today / profile.daily_goal)),
+        daily=daily,
+        day_max=day_max,
+        today_items=today_items,
+        resumes=resumes,
+        pipeline=pipeline,
+        pipe_max=pipe_max,
+        top_skills=top_skills,
+        skill_max=skill_max,
+        missing_skills=[s["name"] for s in top_skills if not s["have"]][:5],
+        follow_ups=follow_ups[:5],
+        today=today,
+    )
+
+
+# ---------- tracker ----------
+
+@app.get("/tracker")
+def tracker(
+    request: Request,
+    status: str = "",
+    day: str = "",
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    items = list(db.scalars(select(Application).where(Application.user_id == user.id)))
+    counts = Counter(a.status for a in items)
+    shown = [a for a in items if a.status == status] if status in STATUSES else items
+    picked = parse_date(day)
+    if picked:
+        shown = [a for a in shown if a.applied_on == picked]
+    # Group by the day applied, newest first; jobs only saved (no date) at the end.
+    groups: dict = {}
+    for a in shown:
+        groups.setdefault(a.applied_on, []).append(a)
+    for rows in groups.values():
+        rows.sort(key=lambda a: a.applied_at or a.created_at, reverse=True)
+    ordered = sorted(groups.items(), key=lambda kv: (kv[0] is None, -(kv[0].toordinal() if kv[0] else 0)))
+    profile = db.get(Profile, user.id)
+    resume_list = user_resumes(db, user.id)
+    return render(
+        request,
+        "tracker.html",
+        user=user,
+        groups=ordered,
+        shown=len(shown),
+        counts=counts,
+        total=len(items),
+        current=status if status in STATUSES else "",
+        day=picked,
+        today=api.user_today(profile),
+        resumes={r.id: r for r in resume_list},
+        resume_list=resume_list,
+    )
+
+
+@app.post("/applications/add")
+def add_manual(
+    request: Request,
+    title: str = Form(...),
+    company: str = Form(""),
+    location: str = Form(""),
+    url: str = Form(""),
+    salary: str = Form(""),
+    status: str = Form("Applied"),
+    applied_on: str = Form(""),
+    notes: str = Form(""),
+    resume_id: str = Form(""),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    status = status if status in STATUSES else "Saved"
+    profile = db.get(Profile, user.id)
+    default = resume_mod.default_for(db, user.id)
+    rid = owned_resume_id(db, user.id, resume_id) or (default.id if default and status != "Saved" else None)
+    item = Application(
+        user_id=user.id,
+        title=title.strip()[:300] or "Untitled role",
+        company=company.strip()[:300],
+        location=location.strip()[:300],
+        url=safe_url(url)[:2000],
+        salary=salary.strip()[:100],
+        status=status,
+        applied_on=parse_date(applied_on) or (api.user_today(profile) if status != "Saved" else None),
+        notes=notes.strip(),
+        source="Added by hand",
+        resume_id=rid,
+    )
+    db.add(item)
+    db.commit()
+    flash(request, f"Added: {item.title}")
+    return redirect("/tracker")
+
+
+@app.post("/applications/{app_id}/status")
+def set_status(
+    request: Request,
+    app_id: int,
+    status: str = Form(...),
+    back: str = Form("/tracker"),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = owned_application(app_id, user, db)
+    if status in STATUSES:
+        item.status = status
+        if status != "Saved" and item.applied_on is None:
+            item.applied_on = api.user_today(db.get(Profile, user.id))
+        db.commit()
+    return redirect(safe_back(back, "/tracker"))
+
+
+@app.get("/applications/{app_id}")
+def edit_form(
+    request: Request,
+    app_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    history = list(
+        db.scalars(
+            select(EmailEvent).where(EmailEvent.application_id == app_id, EmailEvent.user_id == user.id)
+            .order_by(EmailEvent.created_at.desc())
+        )
+    )
+    item = owned_application(app_id, user, db)
+    return render(request, "edit.html", user=user, item=item, history=history,
+                  resume_list=user_resumes(db, user.id))
+
+
+@app.post("/applications/{app_id}")
+def edit(
+    request: Request,
+    app_id: int,
+    title: str = Form(...),
+    company: str = Form(""),
+    location: str = Form(""),
+    url: str = Form(""),
+    salary: str = Form(""),
+    status: str = Form("Saved"),
+    applied_on: str = Form(""),
+    notes: str = Form(""),
+    resume_id: str = Form(""),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = owned_application(app_id, user, db)
+    item.resume_id = owned_resume_id(db, user.id, resume_id)
+    item.title = title.strip()[:300] or item.title
+    item.company = company.strip()[:300]
+    item.location = location.strip()[:300]
+    item.url = safe_url(url)[:2000]
+    item.salary = salary.strip()[:100]
+    item.status = status if status in STATUSES else item.status
+    item.applied_on = parse_date(applied_on)
+    item.notes = notes.strip()
+    db.commit()
+    flash(request, f"Updated: {item.title}")
+    return redirect("/tracker")
+
+
+@app.post("/applications/{app_id}/delete")
+def delete(
+    request: Request,
+    app_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = owned_application(app_id, user, db)
+    db.delete(item)
+    db.commit()
+    flash(request, f"Deleted: {item.title}")
+    return redirect("/tracker")
+
+
+@app.get("/tracker/export.csv")
+def export_csv(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    items = db.scalars(
+        select(Application).where(Application.user_id == user.id)
+        .order_by(Application.applied_on.desc().nulls_last(), Application.created_at.desc())
+    )
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    resumes = {r.id: r.filename for r in user_resumes(db, user.id)}
+    w.writerow(["Applied on", "Title", "Company", "Location", "Status", "Pay", "Resume sent", "Source", "Skills",
+                "Link", "Notes", "Recorded on"])
+    for a in items:
+        row = [a.applied_on or "", a.title, a.company, a.location, a.status, a.salary, resumes.get(a.resume_id, ""),
+               a.source, a.skills, a.url, a.notes, a.created_at.date() if a.created_at else ""]
+        # Stop spreadsheet apps from running cells as formulas.
+        w.writerow(["'" + str(v) if str(v)[:1] in "=+-@" else v for v in row])
+    return Response(
+        buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="job-applications.csv"'},
+    )
+
+
+# ---------- Gmail ----------
+
+@app.get("/gmail/connect")
+def gmail_connect(request: Request, user: User = Depends(current_user)):
+    if not config.GMAIL_ENABLED:
+        flash(request, "Gmail isn't set up on this server yet (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).")
+        return redirect("/profile")
+    state = secrets.token_urlsafe(24)
+    request.session["gmail_state"] = state
+    return RedirectResponse(gmail.auth_url(state, login_hint=user.email), status_code=303)
+
+
+@app.get("/gmail/callback")
+def gmail_callback(
+    request: Request,
+    state: str = "",
+    code: str = "",
+    error: str = "",
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    expected = request.session.pop("gmail_state", None)
+    if not expected or not secrets.compare_digest(state, expected):
+        flash(request, "Gmail connection expired. Please try again.")
+        return redirect("/profile")
+    if error or not code:
+        flash(request, "Gmail wasn't connected.")
+        return redirect("/profile")
+    try:
+        tokens = gmail.exchange_code(code)
+        client = gmail.GmailClient(tokens["refresh_token"])
+        try:
+            address = client.profile_email()
+        finally:
+            client.close()
+    except gmail.GmailError as exc:
+        flash(request, str(exc))
+        return redirect("/profile")
+
+    account = db.get(GmailAccount, user.id) or GmailAccount(user_id=user.id)
+    account.email = address[:255]
+    account.refresh_token_enc = gmail.encrypt(tokens["refresh_token"])
+    account.last_error = ""
+    account.last_checked = None  # first check looks back 30 days
+    db.add(account)
+    db.commit()
+    sync.sync_one_in_background(user.id)
+    flash(request, f"Gmail connected ({address}). We're checking the last 30 days for replies now.")
+    return redirect("/dashboard")
+
+
+@app.post("/gmail/disconnect")
+def gmail_disconnect(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    account = db.get(GmailAccount, user.id)
+    if account:
+        try:
+            gmail.revoke(gmail.decrypt(account.refresh_token_enc))
+        except gmail.GmailError:
+            pass
+        db.delete(account)
+        db.commit()
+        flash(request, "Gmail disconnected. We no longer have access to your inbox.")
+    return redirect("/profile")
+
+
+@app.post("/gmail/sync")
+def gmail_sync_now(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    account = db.get(GmailAccount, user.id)
+    if account is None or not config.GMAIL_ENABLED:
+        return redirect("/profile")
+    events = sync.sync_account_and_notify(db, account)
+    if account.last_error:
+        flash(request, account.last_error)
+    else:
+        flash(request, f"Inbox checked: {len(events)} application{'s' if len(events) != 1 else ''} updated.")
+    return redirect("/dashboard")
+
+
+@app.post("/updates/{event_id}/undo")
+def undo_update(request: Request, event_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    event = db.get(EmailEvent, event_id)
+    if event is None or event.user_id != user.id:
+        raise HTTPException(status_code=404)
+    item = db.get(Application, event.application_id) if event.application_id else None
+    if item is not None and not event.undone and item.status == event.new_status:
+        item.status = event.old_status
+        flash(request, f"Undone: {item.title} is back to {event.old_status}.")
+    event.undone = True
+    event.seen = True
+    db.commit()
+    return redirect("/dashboard")
+
+
+@app.post("/updates/{event_id}/ok")
+def accept_update(event_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    event = db.get(EmailEvent, event_id)
+    if event is None or event.user_id != user.id:
+        raise HTTPException(status_code=404)
+    event.seen = True
+    db.commit()
+    return redirect("/dashboard")
+
+
+@app.post("/updates/ok-all")
+def accept_all(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    for e in db.scalars(select(EmailEvent).where(EmailEvent.user_id == user.id, EmailEvent.seen.is_(False))):
+        e.seen = True
+    db.commit()
+    return redirect("/dashboard")
+
+
+@app.post("/cron/sync")
+def cron_sync(x_cron_secret: str = Header("")):
+    if not config.CRON_SECRET or not secrets.compare_digest(x_cron_secret, config.CRON_SECRET):
+        raise HTTPException(status_code=403)
+    return {"updated": sync.sync_all()}
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}

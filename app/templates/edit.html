@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Edit · Job Hunt{% endblock %}
+{% block content %}
+<p><a href="/tracker">← Applications</a></p>
+<section class="card">
+  <h1>{{ item.title }}</h1>
+  <p class="meta"><strong>{{ item.company or 'Company not recorded' }}</strong>
+    {% if item.location %} · {{ item.location }}{% endif %}
+    {% if item.applied_on %} · applied {{ item.applied_on.strftime('%A, %B %d, %Y') }}{% endif %}
+    {% if item.source %} · via {{ item.source }}{% endif %}
+    · <span class="badge status-{{ item.status|lower }}">{{ item.status }}</span></p>
+  <p class="actions">
+    {% if item.url %}<a class="button secondary small-btn" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">Open job posting ↗</a>{% endif %}
+    {% set used = resume_list|selectattr('id', 'equalto', item.resume_id)|first if item.resume_id else none %}
+    {% if used %}<a class="button secondary small-btn" href="/resumes/{{ used.id }}" target="_blank" rel="noopener">📄 Resume sent: {{ used.filename }}</a>{% endif %}
+  </p>
+  {% if item.skills %}<p class="skills">{% for s in item.skills.split(', ') %}<span class="skill">{{ s }}</span>{% endfor %}</p>{% endif %}
+  {% if item.description %}
+  <details class="job-description" {{ 'open' if item.description|length < 600 }}>
+    <summary>Job description (saved when you applied)</summary>
+    <p class="desc">{{ item.description }}</p>
+  </details>
+  {% endif %}
+
+  <h2 class="section-title">Details</h2>
+
+  <form method="post" action="/applications/{{ item.id }}" class="grid">
+    <label>Role <input name="title" value="{{ item.title }}" required></label>
+    <label>Company <input name="company" value="{{ item.company }}"></label>
+    <label>Location <input name="location" value="{{ item.location }}"></label>
+    <label>Job link <input name="url" type="url" value="{{ item.url }}"></label>
+    <label>Pay (listed or offered) <input name="salary" value="{{ item.salary }}"></label>
+    <label>Status
+      <select name="status">{% for st in statuses %}<option {{ 'selected' if st == item.status }}>{{ st }}</option>{% endfor %}</select>
+    </label>
+    <label>Applied on <input name="applied_on" type="date" value="{{ item.applied_on or '' }}"></label>
+    <label>Resume sent
+      <select name="resume_id">
+        <option value="">None</option>
+        {% for r in resume_list %}<option value="{{ r.id }}" {{ 'selected' if r.id == item.resume_id }}>{{ r.filename }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="full">Notes (contacts, interview dates, follow-ups)
+      <textarea name="notes" rows="5">{{ item.notes }}</textarea></label>
+    <button type="submit">Save changes</button>
+  </form>
+  {% if history %}
+  <h2 class="section-title">Updates from your inbox</h2>
+  <ul class="update-list compact">
+    {% for e in history %}
+    <li>
+      <div class="update-main">
+        <div class="transition">
+          <span class="badge status-{{ e.old_status|lower }}">{{ e.old_status }}</span> →
+          <span class="badge status-{{ e.new_status|lower }}">{{ e.new_status }}</span>
+          {% if e.undone %}<span class="muted small">(undone)</span>{% endif %}
+          {% if e.received_at %}<span class="muted small">· {{ e.received_at.strftime('%b %d, %Y %H:%M') }}</span>{% endif %}
+        </div>
+        <div class="email-quote"><span class="small"><strong>{{ e.subject or '(no subject)' }}</strong> — {{ e.sender }}</span>
+          {% if e.snippet %}<span class="muted small">“{{ e.snippet }}”</span>{% endif %}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <form method="post" action="/applications/{{ item.id }}/delete" class="delete"
+        onsubmit="return confirm('Delete this application? This cannot be undone.')">
+    <button type="submit" class="danger">Delete</button>
+  </form>
+</section>
+{% endblock %}

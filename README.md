@@ -1,0 +1,145 @@
+# Job Hunt
+
+A web app plus a Chrome extension that records the jobs you apply to, so you don't have to type anything in. Each
+person signs up with their own account, which lets friends share one deployment and keep their records private.
+
+- **Chrome extension:** you apply on LinkedIn, Indeed, Workday, Greenhouse, Lever, Ashby, SmartRecruiters, iCIMS,
+  Glassdoor and other job sites as usual. When the site confirms your application was submitted, the extension
+  records it automatically:
+  - the role, company, location, pay, full description and link
+  - **the resume file you attached**
+  - today's date
+
+  A small notice in the corner confirms each one. On any other site, click the extension and press **Record as
+  applied** or **Save for later**.
+- **Per-day tracking:** the dashboard shows what you applied to today (time, role, company, resume sent), progress
+  toward a daily goal, your streak, and a 14-day chart. Click any day to see that day's applications.
+- **Resume library:** keep several resumes. Every application stores which one you sent, either the one you
+  attached on the job site or your default. You can open any of them from the tracker.
+- **Onboarding** right after sign-up asks for:
+  - target role, experience level, job type and location
+  - skills, expected pay (salary, never bank details) and a daily goal
+  - resumes
+
+  Skills found in a resume are added to the profile.
+- **Gmail updates:** replies from companies move an application to Interview / Offer / Rejected, and you're told on
+  the dashboard (see below).
+- **Tracker:** every application grouped by the day you applied, filterable by status, with notes and a CSV export.
+  You can also add an application by hand.
+
+Stack:
+- Python 3.12 · FastAPI · Jinja templates
+- SQLAlchemy (SQLite locally, Postgres in production) · bcrypt
+- Chrome extension (Manifest V3, no build step)
+
+## Run it on your computer
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+copy .env.example .env      # then edit .env
+uvicorn app.main:app --reload
+```
+
+Open http://127.0.0.1:8000 and sign up.
+
+### Install the Chrome extension
+
+1. In the app, go to **Profile → Chrome extension** and click **Download the extension**. Unzip it.
+2. In Chrome, open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked** and choose
+   the `job-hunt-extension` folder.
+3. Pin it (puzzle icon → pin). Back on the Profile page, click **Get a connection code**, copy it, then click the
+   extension and paste it.
+
+The downloaded copy already knows your app's address. Each friend does the same steps with their own account; the
+code links the extension to that person only. Connected browsers are listed on the Profile page, and **Disconnect**
+stops one immediately.
+
+How it decides you applied:
+- It records only when you click a submit button (or submit a form) and the page then shows confirmation text, such
+  as "Thank you for applying" or "Your application was submitted", within 5 minutes.
+- Opening an old "you applied" page doesn't count.
+- The job details come from the posting you looked at in that tab: the job's structured data where the site
+  provides it, otherwise site-specific selectors.
+- The resume is the PDF or Word file you picked or dropped on the page; cover letters are skipped. If you didn't
+  attach one (for example LinkedIn Easy Apply with a saved resume), your default resume is recorded.
+- Auto-recording can be turned off in the extension, and the same job is never recorded twice.
+
+### Tests
+
+```powershell
+pytest -q
+```
+
+## Put it online for your friends (free)
+
+1. **Database:** create a free Postgres database on [Neon](https://neon.tech) (or Supabase) and copy its connection
+   string (`postgresql://...`). Tables are created on first start.
+2. **Code:** push this folder to a GitHub repository. The `.gitignore` keeps `.env` and the local database out.
+3. **Hosting:** on [Render](https://render.com), choose **New → Blueprint** and pick the repository. `render.yaml`
+   sets everything up:
+   - Render asks for `DATABASE_URL` and `BASE_URL`, which is the `https://<name>.onrender.com` address.
+   - `SECRET_KEY` and `CRON_SECRET` are generated for you.
+4. Share the link. Friends sign up, then install the extension from their Profile page.
+
+Free Render services sleep after 15 minutes idle, so the first visit after a break takes about 30 seconds.
+
+## Connect Gmail (automatic status updates)
+
+Each user can connect their Gmail with **read-only** access. Every 15 minutes the app looks for new replies from
+companies they've saved or applied to and moves the application to **Applied**, **Interview**, **Offer** or
+**Rejected**. Changes show at the top of the dashboard (with a red count in the menu), each with the email's subject and
+preview and an **Undo** button. If SMTP is set up, users also get an email summary. Statuses never move backwards
+automatically, and an Offer is never overwritten.
+
+Setup (once, by you):
+
+1. Go to https://console.cloud.google.com/ and create a project.
+2. **APIs & Services → Library**: enable the **Gmail API**.
+3. **APIs & Services → OAuth consent screen**: choose **External**, fill in the app name and your email, add the
+   scope `https://www.googleapis.com/auth/gmail.readonly`, and under **Test users** add your friends' Gmail
+   addresses (up to 100). The app stays in "Testing", so no Google review is needed for this group.
+   Note: in Testing mode Google expires the connection after 7 days, so users reconnect weekly from their
+   Profile page. Publishing the app and passing Google's verification removes that limit.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**: type **Web application**. Add the
+   authorised redirect URI `http://127.0.0.1:8000/gmail/callback` for local use and
+   `https://<your-app>.onrender.com/gmail/callback` for production.
+5. Put the client ID and secret in `.env` (or Render) as `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, and set
+   `BASE_URL` to the app's address.
+6. Optional notification emails: fill the `SMTP_*` settings (for example Gmail SMTP with an app password, or a free
+   Brevo/Resend account).
+
+On Render's free plan the app sleeps when nobody uses it, so the 15-minute checker pauses too. Opening the
+dashboard triggers a check, and you can keep checks running by creating a free job on https://cron-job.org that
+sends `POST https://<your-app>.onrender.com/cron/sync` every 15 minutes with header `X-Cron-Secret: <CRON_SECRET>`.
+
+Privacy: only the subject, sender and preview of emails that changed an application are stored. Refresh tokens are
+encrypted with a key derived from `SECRET_KEY` (so changing `SECRET_KEY` means everyone reconnects). **Disconnect
+Gmail** on the Profile page revokes access at Google and deletes the token.
+
+How emails are read: the sender, subject and body are matched against the company names in the user's tracker, and
+phrases like "invite you to an interview", "unfortunately … other candidates" or "pleased to extend an offer" decide
+the new status. It's rule-based, so it will occasionally miss or misread an email. That's what Undo is for.
+
+## Notes
+
+- Passwords are stored as bcrypt hashes. Sessions are signed cookies (`SECRET_KEY`), secure-only in production.
+- Every application, resume and token belongs to one user; all reads and writes are filtered by that user.
+- Extension access uses personal tokens. Only a hash is stored, the code is shown once, and each one can be revoked.
+  The extension can only call the app's `/api` endpoints.
+- Resumes (PDF or DOCX, up to 5 MB) are stored in the database, so they survive redeploys. An identical file is
+  stored once. "Pay" means salary; the app never asks for bank or card details.
+- "Today" follows each user's time zone, taken from their browser.
+- Tables are created automatically on start. Existing tables are not altered, so a schema change on an existing
+  database needs a manual migration.
+- Job sites change their pages often. When a site isn't recognised, the extension falls back to the page title,
+  and you can correct anything on the application's page.
+
+## Ideas for later
+
+- Use the Claude API to summarise each recorded posting into must-have / nice-to-have requirements.
+- Use the Claude API to read ambiguous emails instead of keyword rules.
+- Outlook / Microsoft 365 inbox support.
+- A weekly email summary.
+- Password reset by email.

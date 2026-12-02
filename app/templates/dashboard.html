@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Job Hunt{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Hi{{ ' ' ~ profile.full_name.split(' ')[0] if profile.full_name }} 👋</h1>
+    <p class="muted">{{ today.strftime('%A, %B %d') }} · looking for <strong>{{ profile.target_role }}</strong>
+      {% if profile.location %} · {{ profile.location }}{% endif %} · <a href="/profile">edit</a></p>
+  </div>
+  <div class="head-actions">
+    {% if gmail_account %}
+    <form method="post" action="/gmail/sync" class="inline">
+      <button class="secondary" title="Last checked {{ gmail_account.last_checked.strftime('%b %d, %H:%M') ~ ' UTC' if gmail_account.last_checked else 'never' }}">Check inbox now</button>
+    </form>
+    {% endif %}
+    <a class="button" href="/tracker?day={{ today }}">Today's applications →</a>
+  </div>
+</div>
+{% if gmail_account and gmail_account.last_error %}
+<p class="error card">Inbox check problem: {{ gmail_account.last_error }} <a href="/gmail/connect">Reconnect Gmail</a></p>
+{% endif %}
+
+{% if not extension_connected %}
+<section class="card nudge">
+  <div>
+    <strong>Record applications automatically</strong>
+    <p class="muted small">Add the Job Hunt Chrome extension. Apply as usual and each application is saved here with the
+      job details and the resume you sent. No typing needed.</p>
+  </div>
+  <a class="button" href="/profile#extension">Set up the extension</a>
+</section>
+{% endif %}
+
+{% if updates %}
+<section class="card updates">
+  <div class="card-head">
+    <h2>📬 New from your inbox <span class="count">{{ updates|length }}</span></h2>
+    <form method="post" action="/updates/ok-all" class="inline"><button class="secondary small-btn">Mark all as reviewed</button></form>
+  </div>
+  <p class="muted small">We read these replies and updated your applications. Undo anything we got wrong.</p>
+  <ul class="update-list">
+    {% for e, a in updates %}
+    <li>
+      <div class="update-main">
+        <div><a href="/applications/{{ a.id }}"><strong>{{ a.title }}</strong></a> <span class="muted">· {{ a.company }}</span></div>
+        <div class="transition">
+          <span class="badge status-{{ e.old_status|lower }}">{{ e.old_status }}</span> →
+          <span class="badge status-{{ e.new_status|lower }}">{{ e.new_status }}</span>
+          {% if e.received_at %}<span class="muted small">· {{ e.received_at.strftime('%b %d, %H:%M') }}</span>{% endif %}
+        </div>
+        <div class="email-quote">
+          <span class="small"><strong>{{ e.subject or '(no subject)' }}</strong> — {{ e.sender }}</span>
+          {% if e.snippet %}<span class="muted small">“{{ e.snippet[:180] }}{{ '…' if e.snippet|length > 180 }}”</span>{% endif %}
+        </div>
+      </div>
+      <div class="update-actions">
+        <form method="post" action="/updates/{{ e.id }}/ok" class="inline"><button class="small-btn">Looks right</button></form>
+        <form method="post" action="/updates/{{ e.id }}/undo" class="inline"><button class="secondary small-btn">Undo</button></form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% elif gmail_enabled and not gmail_account %}
+<section class="card nudge">
+  <div>
+    <strong>Let your inbox update your applications</strong>
+    <p class="muted small">Connect Gmail (read-only) and we'll mark applications as Interview, Offer or Rejected when companies reply.</p>
+  </div>
+  <a class="button" href="/gmail/connect">Connect Gmail</a>
+</section>
+{% endif %}
+
+<section class="tiles">
+  <div class="tile card tile-today"><span class="tile-label">Applied today</span>
+    <span class="tile-value">{{ done_today }}<small> / {{ profile.daily_goal }}</small></span>
+    <div class="progress" role="progressbar" aria-label="Today's goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ goal_pct }}"><span style="width: {{ goal_pct }}%"></span></div>
+  </div>
+  <div class="tile card"><span class="tile-label">Last 7 days</span><span class="tile-value">{{ this_week }}</span></div>
+  <div class="tile card"><span class="tile-label">Day streak</span><span class="tile-value">{{ streak }}{{ ' 🔥' if streak >= 3 }}</span></div>
+  <div class="tile card"><span class="tile-label">Total applied</span><span class="tile-value">{{ applied_count }}</span></div>
+  <div class="tile card"><span class="tile-label">Interviews</span><span class="tile-value">{{ interviews }}</span></div>
+  <div class="tile card"><span class="tile-label">Response rate</span>
+    <span class="tile-value">{{ response_rate ~ '%' if response_rate is not none else '–' }}</span></div>
+</section>
+
+<div class="dash-grid">
+  <section class="card span-2">
+    <div class="card-head">
+      <h2>Applied today</h2>
+      <span class="muted small">{% if done_today >= profile.daily_goal %}Goal reached. Nice work!{% else %}{{ profile.daily_goal - done_today }} more to reach today's goal{% endif %}</span>
+    </div>
+    {% if today_items %}
+    <div class="table-wrap flat">
+    <table>
+      <thead><tr><th>Time</th><th>Role</th><th>Company</th><th>Location</th><th>Resume sent</th><th>From</th></tr></thead>
+      <tbody>
+      {% for a in today_items %}
+        <tr>
+          <td class="nowrap muted">{{ a.applied_at|localtime(profile.timezone) if a.applied_at else '–' }}</td>
+          <td><a href="/applications/{{ a.id }}">{{ a.title }}</a></td>
+          <td>{{ a.company }}</td>
+          <td>{{ a.location }}</td>
+          <td>{% if a.resume_id and resumes.get(a.resume_id) %}<a href="/resumes/{{ a.resume_id }}" target="_blank" rel="noopener">📄 {{ resumes[a.resume_id].filename }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td class="muted">{{ a.source or '–' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="muted small">Nothing yet today. Apply on any job site with the extension on and it shows up here automatically.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Applications per day</h2>
+    <p class="muted small">Last 14 days · click a day to see what you applied to</p>
+    <div class="bars" role="img" aria-label="Applications sent per day, last 14 days">
+      {% for d in daily %}
+      <a class="bar-col {{ 'is-today' if d.day == today }}" href="/tracker?day={{ d.day }}"
+         data-tip="{{ d.day.strftime('%a %b %d') }}: {{ d.count }} application{{ 's' if d.count != 1 }}">
+        <span class="bar-area"><span class="bar" style="height: {{ (100 * d.count / day_max)|round(1) }}%">
+          {% if d.count %}<span class="bar-val">{{ d.count }}</span>{% endif %}</span></span>
+        <span class="bar-label">{{ 'Today' if d.day == today else d.day.strftime('%d') }}</span>
+      </a>
+      {% endfor %}
+      <span class="goal-line" style="bottom: calc(22px + (100% - 40px) * {{ profile.daily_goal / day_max }})"
+            title="Daily goal: {{ profile.daily_goal }}"><em>goal {{ profile.daily_goal }}</em></span>
+    </div>
+    <details class="table-toggle"><summary>Show as table</summary>
+      <table><thead><tr><th>Day</th><th>Applications</th></tr></thead><tbody>
+      {% for d in daily|reverse %}<tr><td>{{ d.day.strftime('%a %b %d') }}</td><td>{{ d.count }}</td></tr>{% endfor %}
+      </tbody></table>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Pipeline</h2>
+    <div class="hbars">
+      {% for p in pipeline %}
+      <a class="hbar-row" href="/tracker?status={{ p.status }}" data-tip="{{ p.count }} {{ p.status|lower }}. Click to see them">
+        <span class="hbar-name">{{ p.status }}</span>
+        <span class="hbar-track"><span class="hbar" style="width: {{ (100 * p.count / pipe_max)|round(1) }}%"></span></span>
+        <span class="hbar-val">{{ p.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    <h3>Needs a follow-up</h3>
+    {% if follow_ups %}
+    <ul class="list">
+      {% for a in follow_ups %}
+      <li>
+        <a href="/applications/{{ a.id }}">{{ a.title }}</a> <span class="muted">· {{ a.company }}</span>
+        <span class="muted small">applied {{ (today - a.applied_on).days }} days ago, no reply yet</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted small">Nothing waiting more than a week. Applications with no reply after 7 days show up here.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Skills employers ask for</h2>
+    {% if top_skills %}
+    <p class="muted small">Across the jobs you applied to. <span class="key have">you have it</span> <span class="key missing">gap</span></p>
+    <div class="hbars">
+      {% for s in top_skills %}
+      <div class="hbar-row" data-tip="{{ s.count }} of your jobs mention {{ s.name }}{{ ' (you have it)' if s.have else ' (not in your profile)' }}">
+        <span class="hbar-name">{{ '✓ ' if s.have }}{{ s.name }}</span>
+        <span class="hbar-track"><span class="hbar {{ 'gap' if not s.have }}" style="width: {{ (100 * s.count / skill_max)|round(1) }}%"></span></span>
+        <span class="hbar-val">{{ s.count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% if missing_skills %}
+    <p class="small">Worth learning next: <strong>{{ missing_skills|join(', ') }}</strong>.
+      Already know one? <a href="/profile">Add it to your profile</a>.</p>
+    {% endif %}
+    {% else %}
+    <p class="muted small">Once you've applied to a few jobs, this shows which skills come up most and which ones you're missing.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

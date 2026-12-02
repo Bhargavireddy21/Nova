@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import logo %}
+{% block body_class %}auth-page{% endblock %}
+{% block shell %}
+<div class="auth-split">
+  <aside class="auth-hero">
+    <a class="brand light" href="/">{{ logo() }}<span>Job Hunt</span></a>
+    <div class="hero-copy">
+      <h2>Your job search, organised.</h2>
+      <p>Find roles that fit, see how well you match, and never lose track of an application again.</p>
+      <ul class="hero-points">
+        <li><strong>Live job search</strong> with requirements and a match score for every posting</li>
+        <li><strong>One tracker</strong> for every application, interview and offer</li>
+        <li><strong>Inbox updates</strong>: connect Gmail and statuses update when companies reply</li>
+      </ul>
+    </div>
+    <p class="hero-foot">Private by default · your data is visible only to you</p>
+  </aside>
+  <main class="auth-main">
+    {% if flash %}<div class="flash" role="status">{{ flash }}</div>{% endif %}
+    {% block auth %}{% endblock %}
+  </main>
+</div>
+{% endblock %}
