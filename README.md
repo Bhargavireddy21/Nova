@@ -5,6 +5,9 @@
 A web app plus a Chrome extension that records the jobs you apply to, so you don't have to type anything in. Each
 person signs up with their own account, which lets friends share one deployment and keep their records private.
 
+- **Welcome page** (`/welcome`, where logged-out visitors land): the story of a job-hunting day in seven short
+  chapters, each with a live example to click (submit an application, pick a resume, hit the daily goal, let Nova read
+  an email, tick off to-dos), then features, three steps to start and a short FAQ.
 - **Chrome extension:** you apply on LinkedIn, Indeed, Workday, Greenhouse, Lever, Ashby, SmartRecruiters, iCIMS,
   Glassdoor and other job sites as usual. When the site confirms your application was submitted, the extension
   records it automatically:

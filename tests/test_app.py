@@ -138,3 +138,13 @@ def test_desktop_app_manifest_service_worker_and_offline_page(client):
     page = client.get("/dashboard").text
     assert 'rel="manifest"' in page and "data-install" in page
     assert 'id="desktop-app"' in client.get("/profile").text
+
+
+def test_welcome_page_is_the_front_door(client):
+    r = client.get("/", follow_redirects=False)
+    assert r.headers["location"] == "/welcome"
+    page = client.get("/welcome").text
+    assert "Nova remembers everything" in page and 'href="/signup"' in page and "welcome.js" in page
+    signup(client, "front@example.com")
+    assert client.get("/", follow_redirects=False).headers["location"] == "/dashboard"
+    assert "Open your dashboard" in client.get("/welcome").text

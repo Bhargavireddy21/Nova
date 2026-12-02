@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% from "_macros.html" import logo %}
+{% block title %}Nova · every job you apply to, recorded for you{% endblock %}
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', path='welcome.css') }}">
+<meta name="description" content="Nova records every job you apply to, with the role, company, pay and the exact resume you sent. Daily goals, inbox updates, to-dos and reminders. Free.">
+{% endblock %}
+{% block body_class %}welcome-page{% endblock %}
+{% block shell %}
+<header class="w-nav">
+  <a class="w-brand" href="/welcome">{{ logo() }}<span>Nova</span></a>
+  <nav aria-label="Main">
+    <a href="#how">How it works</a>
+    <a href="#features">Features</a>
+    <a href="/guide">Guide</a>
+    {% if user %}
+    <a class="w-btn w-btn-small" href="/dashboard">Open dashboard</a>
+    {% else %}
+    <a href="/login">Log in</a>
+    <a class="w-btn w-btn-small" href="/signup">Sign up free</a>
+    {% endif %}
+  </nav>
+</header>
+
+<main id="top">
+  <!-- ======================= HERO ======================= -->
+  <section class="w-hero" aria-labelledby="hero-title">
+    <div class="w-sky" aria-hidden="true">
+      <span class="w-star s1"></span><span class="w-star s2"></span><span class="w-star s3"></span>
+      <span class="w-star s4"></span><span class="w-star s5"></span><span class="w-star s6"></span>
+      <span class="w-nova"></span>
+    </div>
+    <div class="w-hero-card">
+      <p class="w-eyebrow"><span class="w-pill">★ Job application tracker for Chrome</span></p>
+      <h1 id="hero-title">Apply <em>anywhere.</em><br>Nova remembers everything.</h1>
+      <p class="w-lead">Apply on LinkedIn, Indeed, Workday and other job sites the way you already do. Nova records every
+        application for you, with the role, the company, the pay and <strong>the exact resume you sent</strong>, and keeps
+        your day on track.</p>
+      <div class="w-cta">
+        {% if user %}
+        <a class="w-btn" href="/dashboard">Open your dashboard</a>
+        {% else %}
+        <a class="w-btn" href="/signup">Create your free account</a>
+        <a class="w-link" href="#how">See how it works ↓</a>
+        {% endif %}
+      </div>
+      <ul class="w-proof" aria-label="At a glance">
+        <li><strong>0</strong> details typed by hand</li>
+        <li><strong>18</strong> job sites recognised</li>
+        <li><strong>2 min</strong> to set up</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ======================= STORY ======================= -->
+  <div class="w-story" id="how">
+
+    <!-- 1. The problem -->
+    <section class="w-chapter reveal" aria-labelledby="c1">
+      <div class="w-copy">
+        <p class="w-kicker">Chapter 1 · The problem</p>
+        <h2 id="c1">Six applications later, <em>the spreadsheet is still empty.</em></h2>
+        <p class="w-say">Was it six jobs today, or seven? And which resume went to Acme, the one with Databricks on it or
+          the old one?</p>
+        <p class="w-note">Spreadsheets only work if you fill them in. After the fourth application of the day, nobody does.</p>
+      </div>
+      <figure class="w-demo">
+        <figcaption>job_applications_FINAL_v3.xlsx</figcaption>
+        <div class="w-sheet" role="table" aria-label="Example of a half-filled spreadsheet">
+          <div class="w-row w-head" role="row"><span role="columnheader">Company</span><span role="columnheader">Role</span><span role="columnheader">Date</span><span role="columnheader">Resume</span></div>
+          <div class="w-row" role="row"><span>Northwind</span><span>Data Eng.</span><span>Mon</span><span>v2?</span></div>
+          <div class="w-row" role="row"><span>Contoso</span><span class="w-blank"></span><span>Tue?</span><span class="w-blank"></span></div>
+          <div class="w-row" role="row"><span>Acme Air</span><span>Analytics?</span><span class="w-blank"></span><span class="w-q">??</span></div>
+          <div class="w-row" role="row"><span class="w-blank"></span><span class="w-blank"></span><span class="w-blank"></span><span class="w-blank"></span></div>
+        </div>
+        <div class="w-sticky" aria-hidden="true">which resume did I send to Acme??</div>
+      </figure>
+    </section>
+
+    <!-- 2. Auto-record -->
+    <section class="w-chapter reveal" aria-labelledby="c2">
+      <div class="w-copy">
+        <p class="w-kicker">Chapter 2 · Recording</p>
+        <h2 id="c2">You hit Submit. <em>Nova writes it down.</em></h2>
+        <p class="w-say">The Nova Chrome extension notices the job you're looking at. When the site confirms your
+          application, it saves the role, company, location, pay, the full description and the link.</p>
+        <p class="w-note">It only records after a real submit, never twice for the same job, and nothing while you're
+          just browsing. Try it on the example. →</p>
+      </div>
+      <figure class="w-demo" id="demo-apply">
+        <figcaption>Example job posting. Press the button.</figcaption>
+        <div class="w-job">
+          <div class="w-job-bar"><span class="w-dot"></span><span class="w-dot"></span><span class="w-dot"></span><span class="w-url">boards.greenhouse.io/acme-air/jobs/4821</span></div>
+          <div class="w-job-body" data-state="form">
+            <div class="w-job-form">
+              <h3>Data Engineer</h3>
+              <p class="w-muted">Acme Air · Toronto, ON · Hybrid · CAD 95,000–110,000</p>
+              <div class="w-field"><span>Resume</span><span class="w-file">📄 Sam-Resume-DataEng.pdf</span></div>
+              <div class="w-field"><span>Email</span><span class="w-fake-input">sam@example.com</span></div>
+              <button type="button" class="w-submit" data-action="submit">Submit application</button>
+            </div>
+            <div class="w-job-thanks">
+              <h3>Thank you for applying!</h3>
+              <p class="w-muted">We've received your application for Data Engineer.</p>
+              <button type="button" class="w-link-btn" data-action="reset">↺ Try it again</button>
+            </div>
+          </div>
+          <div class="w-toast" role="status" aria-live="polite">
+            <strong>✓ Application recorded</strong>
+            <span>Data Engineer at Acme Air · Resume: Sam-Resume-DataEng.pdf · Today: 3 of 5</span>
+          </div>
+        </div>
+      </figure>
+    </section>
+
+    <!-- 3. Resumes -->
+    <section class="w-chapter reveal" aria-labelledby="c3">
+      <div class="w-copy">
+        <p class="w-kicker">Chapter 3 · Resumes</p>
+        <h2 id="c3">It keeps the resume <em>you actually sent.</em></h2>
+        <p class="w-say">The file you attach on the job site is saved with that application. Weeks later, when the
+          recruiter calls, you open exactly what they're reading.</p>
+        <p class="w-note">Keep as many versions as you like. Nova shows how often each one was sent. Pick a resume. →</p>
+      </div>
+      <figure class="w-demo" id="demo-resumes">
+        <figcaption>Example resume library</figcaption>
+        <div class="w-resumes" role="tablist" aria-label="Resumes">
+          <button type="button" role="tab" aria-selected="true" data-resume="0">📄 Sam-Resume-DataEng.pdf <span>7 sent</span></button>
+          <button type="button" role="tab" aria-selected="false" data-resume="1">📄 Sam-Resume-Analyst.docx <span>4 sent</span></button>
+          <button type="button" role="tab" aria-selected="false" data-resume="2">📄 Sam-Resume-2025.pdf <span>2 sent</span></button>
+        </div>
+        <ul class="w-sentlist" aria-live="polite"></ul>
+      </figure>
+    </section>
+
+    <!-- 4. Daily -->
+    <section class="w-chapter reveal" aria-labelledby="c4">
+      <div class="w-copy">
+        <p class="w-kicker">Chapter 4 · Your day</p>
+        <h2 id="c4">Your day, <em>at a glance.</em></h2>
+        <p class="w-say">Set a daily goal. Nova counts every application in your own time zone, keeps your streak going
+          and shows the last two weeks. Click any day to see exactly what you applied to.</p>
+        <p class="w-note">Press the button to apply to one more job. →</p>
+      </div>
+      <figure class="w-demo" id="demo-day">
+        <figcaption>Example dashboard</figcaption>
+        <div class="w-tiles">
+          <div class="w-tile w-tile-main">
+            <span class="w-tile-label">Applied today</span>
+            <span class="w-tile-value"><span data-today>2</span><small> / 5</small></span>
+            <div class="w-progress" role="progressbar" aria-label="Today's goal" aria-valuemin="0" aria-valuemax="5" aria-valuenow="2"><span></span></div>
+          </div>
+          <div class="w-tile"><span class="w-tile-label">Day streak</span><span class="w-tile-value">6 🔥</span></div>
+          <div class="w-tile"><span class="w-tile-label">This week</span><span class="w-tile-value" data-week>17</span></div>
+        </div>
+        <div class="w-bars" aria-label="Applications per day, last 7 days">
+          <div><span style="--h:60%"></span><small>Thu</small></div>
+          <div><span style="--h:100%"></span><small>Fri</small></div>
+          <div><span style="--h:40%"></span><small>Sat</small></div>
+          <div><span style="--h:20%"></span><small>Sun</small></div>
+          <div><span style="--h:80%"></span><small>Mon</small></div>
+          <div><span style="--h:80%"></span><small>Tue</small></div>
+          <div class="w-today"><span data-bar style="--h:40%"></span><small>Today</small></div>
+          <i class="w-goal" aria-hidden="true"><b>goal 5</b></i>
+        </div>
+        <div class="w-demo-actions">
+          <button type="button" class="w-btn w-btn-small" data-action="apply-one">+ Apply to one more</button>
+          <span class="w-muted" data-msg>3 more to reach today's goal</span>
+        </div>
+      </figure>
+    </section>
+
+    <!-- 5. Inbox -->
+    <section class="w-chapter reveal" aria-labelledby="c5">
+      <div class="w-copy">
+        <p class="w-kicker">Chapter 5 · Replies</p>
+        <h2 id="c5">Your inbox <em>does the updating.</em></h2>
+        <p class="w-say">Connect Gmail (read-only) and Nova recognises replies from companies you applied to. Interview
+          invites, offers and rejections move the application automatically, and you're told on your dashboard.</p>
+        <p class="w-note">It never moves a status backwards, and every change has an Undo. →</p>
+      </div>
+      <figure class="w-demo" id="demo-inbox">
+        <figcaption>Example email</figcaption>
+        <div class="w-mail">
+          <p class="w-mail-from"><strong>Priya · Acme Air Talent</strong> <span class="w-muted">· 10:14 am</span></p>
+          <p class="w-mail-subj">Next steps for Data Engineer</p>
+          <p class="w-muted">“Hi Sam, thanks for applying! We'd like to <mark>invite you to an interview</mark>. What's your
+            availability next week?”</p>
+        </div>
+        <div class="w-app-row">
+          <div><strong>Data Engineer</strong> <span class="w-muted">· Acme Air</span></div>
+          <span class="w-badge" data-status="Applied">Applied</span>
+        </div>
+        <div class="w-demo-actions">
+          <button type="button" class="w-btn w-btn-small" data-action="read-mail">Let Nova read it</button>
+          <button type="button" class="w-link-btn" data-action="undo" hidden>Undo</button>
+        </div>
+      </figure>
+    </section>
+
+    <!-- 6. To-do -->
+    <section class="w-chapter reveal" aria-labelledby="c6">
+      <div class="w-copy">
+        <p class="w-kicker">Chapter 6 · Loose ends</p>
+        <h2 id="c6">No loose ends <em>at 6 pm.</em></h2>
+        <p class="w-say">Keep a to-do list next to your applications. Anything left unticked carries over, and at the end
+          of the day a desktop notification lists what's still open.</p>
+        <p class="w-note">You choose the reminder time, or turn it off. Tick things off and watch the reminder change. →</p>
+      </div>
+      <figure class="w-demo" id="demo-todo">
+        <figcaption>Example to-do list</figcaption>
+        <ul class="w-todos">
+          <li><label><input type="checkbox"> Follow up with the Northwind recruiter</label></li>
+          <li><label><input type="checkbox"> Tailor resume for analyst roles</label></li>
+          <li><label><input type="checkbox" checked> Apply to 3 Workday jobs</label></li>
+        </ul>
+        <div class="w-notif" aria-live="polite">
+          <span class="w-notif-app">{{ logo() }} Nova · 6:00 pm</span>
+          <strong data-notif-title>2 things left on your to-do list</strong>
+          <span class="w-muted" data-notif-body></span>
+        </div>
+      </figure>
+    </section>
+
+    <!-- 7. Desktop app -->
+    <section class="w-chapter reveal" aria-labelledby="c7">
+      <div class="w-copy">
+        <p class="w-kicker">Chapter 7 · Everywhere you work</p>
+        <h2 id="c7">Install it <em>like an app.</em></h2>
+        <p class="w-say">On Windows or Mac, install Nova from Chrome, Edge or Safari. It opens in its own window with an
+          icon in your taskbar or Dock, and it always runs the latest version. Nothing to download or update.</p>
+        <p class="w-note">Your data lives in your account, so the browser, the desktop app and a second computer all show
+          the same list.</p>
+      </div>
+      <figure class="w-demo w-demo-plain">
+        <img src="/static/guide/app-windows.svg" alt="Nova running as a desktop app on Windows, with its icon on the taskbar" loading="lazy">
+      </figure>
+    </section>
+  </div>
+
+  <!-- ======================= FEATURES ======================= -->
+  <section class="w-section reveal" id="features" aria-labelledby="f-title">
+    <h2 id="f-title">Everything Nova does for you</h2>
+    <div class="w-features">
+      <article><span aria-hidden="true">⚡</span><h3>Records itself</h3><p>Role, company, location, pay, description and link, saved when the job site confirms your application.</p></article>
+      <article><span aria-hidden="true">📄</span><h3>The resume you sent</h3><p>Every application keeps the exact file you attached. A library of versions, with how often each was sent.</p></article>
+      <article><span aria-hidden="true">🎯</span><h3>Daily goal &amp; streak</h3><p>Applied today, the last 7 days, a streak, and a 14-day chart. Click any day for the list.</p></article>
+      <article><span aria-hidden="true">📬</span><h3>Inbox updates</h3><p>Read-only Gmail. Interviews, offers and rejections update your list, with Undo.</p></article>
+      <article><span aria-hidden="true">✅</span><h3>To-do &amp; reminder</h3><p>A to-do list that carries over, and a desktop notification at the end of the day.</p></article>
+      <article><span aria-hidden="true">🖥️</span><h3>Desktop app</h3><p>Install on Windows or Mac in one click. Its own window, its own icon.</p></article>
+      <article><span aria-hidden="true">🧭</span><h3>Pipeline &amp; follow-ups</h3><p>Saved → Applied → Interview → Offer, plus applications waiting more than a week for a reply.</p></article>
+      <article><span aria-hidden="true">🔒</span><h3>Private by default</h3><p>Your applications and resumes are visible only to you. Export everything to CSV any time.</p></article>
+    </div>
+    <p class="w-sites"><span>Works on</span> LinkedIn · Indeed · Workday · Greenhouse · Lever · Ashby · SmartRecruiters ·
+      iCIMS · Glassdoor · ZipRecruiter · Wellfound · BambooHR · Workable · Jobvite · Taleo · SuccessFactors · Recruitee ·
+      Breezy, <em>and any other site with one click.</em></p>
+  </section>
+
+  <!-- ======================= START ======================= -->
+  <section class="w-section reveal" aria-labelledby="s-title">
+    <h2 id="s-title">Start in three steps</h2>
+    <ol class="w-steps">
+      <li><span>1</span><h3>Create your account</h3><p>Tell Nova the role you want, your skills and a daily goal, and upload your resumes.</p></li>
+      <li><span>2</span><h3>Add the Chrome extension</h3><p>Download it from your Profile, load it in Chrome and paste your connection code. About two minutes, with <a href="/guide#4-install-the-chrome-extension">pictures for Windows and Mac</a>.</p></li>
+      <li><span>3</span><h3>Apply as usual</h3><p>That's it. Every application shows up on your dashboard, grouped by day, with the resume you sent.</p></li>
+    </ol>
+  </section>
+
+  <!-- ======================= FAQ ======================= -->
+  <section class="w-section reveal" aria-labelledby="q-title">
+    <h2 id="q-title">Good to know</h2>
+    <div class="w-faq">
+      <details><summary>Is Nova free?</summary><p>Yes. Create an account and use everything: the extension, the dashboard, the to-do list and the desktop app.</p></details>
+      <details><summary>Does the extension see my browsing?</summary><p>No. It only works on job sites, and only sends a job to your Nova account when you apply (or press Record). Nothing else leaves your browser.</p></details>
+      <details><summary>What about LinkedIn Easy Apply?</summary><p>It's recorded like any other application. If you used a resume saved on LinkedIn instead of attaching a file, Nova records your default resume.</p></details>
+      <details><summary>A job site isn't on the list. Can I still use it?</summary><p>Yes. Click the Nova icon on any job page and press <strong>Record as applied</strong>. Nova fills in the role, company and location from the page.</p></details>
+      <details><summary>Do I need Chrome?</summary><p>The extension that records applications works in Chrome, Edge and Brave on Windows, Mac and Linux. The dashboard works in any browser.</p></details>
+      <details><summary>Can my friends see my applications?</summary><p>No. Every account is private. Friends sign up with their own email and see only their own list.</p></details>
+    </div>
+  </section>
+
+  <!-- ======================= FINAL CTA ======================= -->
+  <section class="w-final reveal" aria-labelledby="end-title">
+    <h2 id="end-title">Apply <em>anywhere.</em> Nova remembers everything.</h2>
+    {% if user %}
+    <a class="w-btn" href="/dashboard">Open your dashboard</a>
+    {% else %}
+    <a class="w-btn" href="/signup">Create your free account</a>
+    <p class="w-muted">Already have one? <a href="/login">Log in</a></p>
+    {% endif %}
+  </section>
+</main>
+
+<footer class="w-footer">
+  <span>{{ logo() }} Nova · your applications are private to your account</span>
+  <nav aria-label="Footer"><a href="/guide">User guide</a><a href="/guide#troubleshooting">Help</a><a href="/login">Log in</a><a href="/signup">Sign up</a></nav>
+</footer>
+
+<script src="{{ url_for('static', path='welcome.js') }}" defer></script>
+{% endblock %}

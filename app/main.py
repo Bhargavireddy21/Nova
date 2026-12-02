@@ -190,7 +190,13 @@ def parse_date(value: str) -> date | None:
 
 @app.get("/")
 def home(request: Request):
-    return redirect("/dashboard" if request.session.get("uid") else "/login")
+    return redirect("/dashboard" if request.session.get("uid") else "/welcome")
+
+
+@app.get("/welcome")
+def welcome(request: Request, db: Session = Depends(get_db)):
+    uid = request.session.get("uid")
+    return render(request, "welcome.html", user=db.get(User, uid) if uid else None)
 
 
 @app.get("/signup")
