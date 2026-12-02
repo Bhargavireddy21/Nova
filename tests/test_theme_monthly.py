@@ -74,7 +74,11 @@ def test_clicking_a_past_day_shows_its_applications_and_files(client):
     assert "April 2026" in page and "Tuesday, April 07, 2026" in page
     assert "3 applications" in page
     assert "Data Engineer" in page and "Analytics Engineer" in page and "No File Role" in page
-    assert "Other Day" not in page
+    panel = page.split('id="day"')[1].split('id="all"')[0]
+    assert "Other Day" not in panel
+    # ...while the month's full list below has every application, every day.
+    full = page.split('id="all"')[1]
+    assert "Other Day" in full and "No File Role" in full and "4 applications" in full
     # Hand-added applications without a pick get the default resume, so the one file covers all three.
     assert f'href="/resumes/{resume_id}"' in page and "data-eng.docx" in page
     assert '<span class="file-count">3 applications</span>' in page
@@ -83,3 +87,26 @@ def test_clicking_a_past_day_shows_its_applications_and_files(client):
     # A day with nothing, and a past month with no day picked.
     assert "No applications on this day." in client.get("/monthly?day=2026-04-09").text
     assert "Click a date in the calendar" in client.get("/monthly?month=2026-04").text
+
+
+def test_applications_page_shows_today_and_monthly_has_everything(client):
+    signup(client, "now@example.com")
+    client.post("/applications/add", data={"title": "Applied Today", "status": "Applied"})
+    client.post("/applications/add", data={"title": "Saved For Later", "status": "Saved"})
+    client.post("/applications/add", data={"title": "Last Year Role", "status": "Applied", "applied_on": "2025-06-03"})
+
+    page = client.get("/tracker").text
+    assert "Today&#39;s applications" in page
+    assert "Applied Today" in page and "Saved For Later" in page
+    assert "Last Year Role" not in page
+    assert "see all 2 in your monthly record" in page
+
+    # An older day still opens (that's where Monthly's "Edit" link goes), with a way back.
+    old = client.get("/tracker?day=2025-06-03").text
+    assert "Last Year Role" in old and "Applied Today" not in old and "Back to today" in old
+
+    # Monthly lists every month back to the first application.
+    monthly = client.get("/monthly").text
+    assert "2 applications since June 2025" in monthly
+    assert 'href="/monthly?month=2025-06"' in monthly
+    assert "Last Year Role" in client.get("/monthly?month=2025-06").text

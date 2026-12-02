@@ -190,9 +190,11 @@ You land here every time you log in.
 
 ## 7. The Applications page
 
-Every application you've recorded, **grouped by the day you applied**, newest first.
+**Today's applications**, plus any jobs you saved but haven't applied to yet. Everything from earlier days is kept
+and lives in your **monthly record** (next section).
 
-- **Pick a date** at the top to see a single day, or click **All days** to see everything.
+- To work on an earlier day, **pick a date** at the top (or use **Edit on Applications page** from the monthly record),
+  then **Back to today** to return.
 - **Filter by status** with the tabs: All, Saved, Applied, Interview, Offer, Rejected.
 - **Change a status** from the drop-down on each row, for example when you get an interview.
 - Click **Details** (or the role) to open an application, where you can:
@@ -205,15 +207,18 @@ Every application you've recorded, **grouped by the day you applied**, newest fi
 
 ### Your monthly record
 
-Click **Monthly** at the top (or the **This month** tile on the dashboard) to see a calendar of the month:
+Click **Monthly** at the top (or the **This month** tile on the dashboard). This is your **whole history**: every
+application you've ever recorded, month by month.
 
 - Each day shows **how many applications you sent**. The more you applied, the brighter the day. A ★ means you
   reached your daily goal.
 - Across the top: the **month's total** (compared with the month before), how many days you applied, how many days
   you hit your goal, your best day, and interviews or offers from that month's applications.
 - **Click any day** to open the Applications page filtered to that day.
+- **Everything in this month** lists every application in the month, day by day, with the resume sent and its
+  status. Click a day's heading to open or close it.
 - Use **← / →** or the month picker to look at earlier months. **Month by month** at the bottom lists your total for
-  each of the last 12 months.
+  every month since your first application.
 
 Nothing extra to set up: every application is already saved with the day you applied, so past months fill in by
 themselves.

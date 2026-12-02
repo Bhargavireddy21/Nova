@@ -3,22 +3,24 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Applications</h1>
-    <p class="muted">{{ total }} recorded{% if day %} · showing {{ 'today' if day == today else day.strftime('%A, %B %d, %Y') }}{% endif %}</p>
+    <h1>{{ "Today's applications" if day == today else day.strftime('%A, %B %d, %Y') }}</h1>
+    <p class="muted">{% if day == today %}{{ day.strftime('%A, %B %d') }} · {% endif %}{{ total }} here ·
+      <a href="/monthly{{ '?day=' ~ day if day != today }}">see all {{ all_time }} in your monthly record →</a></p>
   </div>
   <div class="head-actions">
     <form method="get" action="/tracker" class="inline day-picker">
       {% if current %}<input type="hidden" name="status" value="{{ current }}">{% endif %}
-      <input type="date" name="day" value="{{ day or '' }}" max="{{ today }}" onchange="this.form.submit()" aria-label="Show one day">
+      <input type="date" name="day" value="{{ day }}" max="{{ today }}" onchange="this.form.submit()" aria-label="Open another day">
     </form>
-    {% if day %}<a class="button secondary" href="/tracker{{ '?status=' ~ current if current }}">All days</a>{% endif %}
+    {% if day != today %}<a class="button secondary" href="/tracker{{ '?status=' ~ current if current }}">Back to today</a>{% endif %}
+    <a class="button secondary" href="/monthly">📅 Monthly record</a>
     <a class="button secondary" href="/tracker/export.csv">Export CSV</a>
   </div>
 </div>
 
 <nav class="tabs">
-  {% set dq = '&day=' ~ day if day else '' %}
-  <a href="/tracker{{ '?day=' ~ day if day }}" class="{{ 'active' if not current }}">All <span>{{ total }}</span></a>
+  {% set dq = '&day=' ~ day if day != today else '' %}
+  <a href="/tracker{{ '?day=' ~ day if day != today }}" class="{{ 'active' if not current }}">All <span>{{ total }}</span></a>
   {% for st in statuses %}
   <a href="/tracker?status={{ st }}{{ dq }}" class="{{ 'active' if current == st }}">{{ st }} <span>{{ counts.get(st, 0) }}</span></a>
   {% endfor %}
@@ -73,9 +75,16 @@
   {% if day %}
   <p class="muted">No applications on {{ day.strftime('%B %d, %Y') }}.</p>
   {% else %}
-  <h2>No applications yet</h2>
-  <p class="muted">With the <a href="/profile#extension">Chrome extension</a> on, every job you apply to is recorded here
-    automatically, grouped by day, with the resume you sent.</p>
+  {% if current %}
+  <h2>No {{ current }} applications {{ 'today' if day == today else 'on this day' }}</h2>
+  {% elif day == today %}
+  <h2>Nothing recorded today yet</h2>
+  <p class="muted">With the <a href="/profile#extension">Chrome extension</a> on, every job you apply to today shows up here
+    automatically, with the resume you sent. Earlier days are in your <a href="/monthly">monthly record</a>.</p>
+  {% else %}
+  <h2>No applications on this day</h2>
+  <p class="muted">Pick another day, or browse everything in your <a href="/monthly">monthly record</a>.</p>
+  {% endif %}
   {% endif %}
 </div>
 {% endif %}

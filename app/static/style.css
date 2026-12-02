@@ -695,3 +695,13 @@ a.file-chip:hover { border-color: var(--accent); text-decoration: none; }
 .day-app-file { overflow-wrap: anywhere; }
 .day-app-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
 @media (max-width: 560px) { .day-apps li { flex-direction: column; } .day-app-side { flex-direction: row; align-items: center; } }
+
+/* ---------- monthly: everything in the month ---------- */
+.month-day { border-top: 1px solid var(--border); padding: 10px 0; }
+.month-day:first-of-type { border-top: 0; }
+.month-day summary { display: flex; align-items: center; gap: 10px; font-weight: 600; list-style: none; }
+.month-day summary::-webkit-details-marker { display: none; }
+.month-day summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+.month-day[open] summary::before { transform: rotate(90deg); }
+.month-day summary a { margin-left: auto; font-weight: 500; }
+.month-day .table-wrap { margin-top: 10px; }

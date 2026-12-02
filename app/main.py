@@ -820,10 +820,19 @@ def monthly(
     day_files = [{"resume": resumes[rid], "count": n} for rid, n in files.most_common()]
     no_file = sum(1 for a in day_items if a.resume_id not in resumes)
 
-    # The 12 months ending with the one shown.
-    history = [{"month": add_months(first, -i), "count": per_month.get(add_months(first, -i), 0)} for i in range(11, -1, -1)]
-    history_max = max([h["count"] for h in history] + [1])
+    # Every month since the first application (at least the last 12), newest first.
     oldest = min(per_month) if per_month else this_month
+    start = min(oldest, add_months(this_month, -11))
+    history, m = [], this_month
+    while m >= start:
+        history.append({"month": m, "count": per_month.get(m, 0)})
+        m = add_months(m, -1)
+    history_max = max([h["count"] for h in history] + [1])
+
+    # Every application in the month, grouped by day (newest day first).
+    month_groups: dict = {}
+    for a in sorted(in_month, key=lambda a: (a.applied_on, a.applied_at or a.created_at), reverse=True):
+        month_groups.setdefault(a.applied_on, []).append(a)
 
     return render(
         request,
@@ -852,6 +861,9 @@ def monthly(
         responses=statuses["Interview"] + statuses["Offer"],
         history=history,
         history_max=history_max,
+        month_groups=list(month_groups.items()),
+        all_time=len(applied),
+        since=oldest if per_month else None,
         goal=goal,
     )
 
@@ -866,12 +878,15 @@ def tracker(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    profile = db.get(Profile, user.id)
+    today = api.user_today(profile)
     items = list(db.scalars(select(Application).where(Application.user_id == user.id)))
-    counts = Counter(a.status for a in items)
-    shown = [a for a in items if a.status == status] if status in STATUSES else items
-    picked = parse_date(day)
-    if picked:
-        shown = [a for a in shown if a.applied_on == picked]
+    # Only the current day here; the whole history lives on the Monthly page.
+    picked = parse_date(day) or today
+    picked = min(picked, today)
+    on_day = [a for a in items if a.applied_on == picked or (a.applied_on is None and picked == today)]
+    counts = Counter(a.status for a in on_day)
+    shown = [a for a in on_day if a.status == status] if status in STATUSES else on_day
     # Group by the day applied, newest first; jobs only saved (no date) at the end.
     groups: dict = {}
     for a in shown:
@@ -879,7 +894,6 @@ def tracker(
     for rows in groups.values():
         rows.sort(key=lambda a: a.applied_at or a.created_at, reverse=True)
     ordered = sorted(groups.items(), key=lambda kv: (kv[0] is None, -(kv[0].toordinal() if kv[0] else 0)))
-    profile = db.get(Profile, user.id)
     resume_list = user_resumes(db, user.id)
     return render(
         request,
@@ -888,10 +902,11 @@ def tracker(
         groups=ordered,
         shown=len(shown),
         counts=counts,
-        total=len(items),
+        total=len(on_day),
+        all_time=sum(1 for a in items if a.applied_on),
         current=status if status in STATUSES else "",
         day=picked,
-        today=api.user_today(profile),
+        today=today,
         resumes={r.id: r for r in resume_list},
         resume_list=resume_list,
     )

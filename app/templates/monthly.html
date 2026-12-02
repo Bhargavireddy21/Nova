@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1>{{ first.strftime('%B %Y') }}</h1>
-    <p class="muted">Every day's applications, and the total for the month.</p>
+    <p class="muted">Your whole record: {{ all_time }} application{{ 's' if all_time != 1 }}{% if since %} since {{ since.strftime('%B %Y') }}{% endif %}. Pick a month, then a date.</p>
   </div>
   <nav class="month-nav" aria-label="Choose a month">
     {% if prev_month %}<a class="button secondary small-btn" href="/monthly?month={{ prev_month.strftime('%Y-%m') }}" aria-label="Previous month">← {{ prev_month.strftime('%b') }}</a>{% endif %}
@@ -117,13 +117,49 @@
   {% endif %}
 </section>
 
+<section class="card" id="all">
+  <div class="card-head">
+    <h2>Everything in {{ first.strftime('%B') }}</h2>
+    <span class="muted small">{{ total }} application{{ 's' if total != 1 }}{% if total %} · <a href="/tracker/export.csv">export all as CSV</a>{% endif %}</span>
+  </div>
+  {% if month_groups %}
+  {% for d, rows in month_groups %}
+  <details class="month-day"{{ ' open' if loop.index <= 3 }}>
+    <summary><span class="md-date">{{ 'Today' if d == today else d.strftime('%A, %B %d') }}</span>
+      <span class="day-count">{{ rows|length }}</span>
+      <a class="small" href="/monthly?month={{ first.strftime('%Y-%m') }}&amp;day={{ d.isoformat() }}#day">files &amp; details</a></summary>
+    <div class="table-wrap flat">
+      <table>
+        <thead><tr><th>Role</th><th>Company</th><th>Pay</th><th>Resume sent</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for a in rows %}
+          <tr>
+            <td>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}
+              {% if a.location %}<div class="small muted">{{ a.location }}</div>{% endif %}</td>
+            <td>{{ a.company or '–' }}</td>
+            <td class="nowrap">{{ a.salary or '–' }}</td>
+            <td>{% if a.resume_id and resumes.get(a.resume_id) %}<a href="/resumes/{{ a.resume_id }}" target="_blank" rel="noopener">📄 {{ resumes[a.resume_id].filename }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+            <td><span class="badge status-{{ a.status|lower }}">{{ a.status }}</span></td>
+            <td class="nowrap"><a href="/applications/{{ a.id }}">Details</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endfor %}
+  {% else %}
+  <p class="muted" style="margin: 12px 0 0">Nothing recorded in {{ first.strftime('%B %Y') }}.</p>
+  {% endif %}
+</section>
+
 <section class="card">
   <div class="card-head">
     <h2>Month by month</h2>
-    <span class="muted small">Total applications in each of the last 12 months</span>
+    <span class="muted small">{{ all_time }} in total · click a month to open it</span>
   </div>
   <div class="hbars month-list" style="margin-top: 12px">
-    {% for h in history|reverse %}
+    {% for h in history %}
     <a class="hbar-row{{ ' is-current' if h.month == first }}" href="/monthly?month={{ h.month.strftime('%Y-%m') }}">
       <span class="hbar-name">{{ h.month.strftime('%B %Y') }}</span>
       <span class="hbar-track"><span class="hbar" style="width: {{ (100 * h.count / history_max)|round(1) }}%"></span></span>
