@@ -8,6 +8,9 @@ person signs up with their own account, which lets friends share one deployment 
 - **Welcome page** (`/welcome`, where logged-out visitors land): the story of a job-hunting day in seven short
   chapters, each with a live example to click (submit an application, pick a resume, hit the daily goal, let Nova read
   an email, tick off to-dos), then features, three steps to start and a short FAQ.
+- **Day and Night mode:** Night (the welcome page's night-sky look with a gold accent) is the default. Anyone can
+  switch with the 🌙 / ☀️ button in the top bar, or choose Day, Night or *Match my computer* on Profile → Appearance.
+  The choice is kept in a cookie, so pages render in the right theme with no flash.
 - **Chrome extension:** you apply on LinkedIn, Indeed, Workday, Greenhouse, Lever, Ashby, SmartRecruiters, iCIMS,
   Glassdoor and other job sites as usual. When the site confirms your application was submitted, the extension
   records it automatically:
@@ -33,10 +36,15 @@ person signs up with their own account, which lets friends share one deployment 
   notification at the end of the day (6 PM by default, changeable on the Profile page) if anything is still open.
 - **Feedback button** on every page for star ratings, problem reports and ideas. Admins read them at
   `/admin/feedback`.
-- **User guide** at `/guide` (the same text as [USER_GUIDE.md](USER_GUIDE.md)), with Windows and Mac pictures for every
-  install step. A "Getting started" card links to it from the top of the dashboard.
-- **Tracker:** every application grouped by the day you applied, filterable by status, with notes and a CSV export.
-  You can also add an application by hand.
+- **User guide** at `/guide` (the same text as [USER_GUIDE.md](USER_GUIDE.md)). It first asks *Windows or Mac?*
+  and then shows only that computer's steps and pictures, including a full click-by-click Mac walkthrough. A
+  "Getting started" card links to it from the top of the dashboard.
+- **Applications page** (`/tracker`): today's applications plus saved jobs, filterable by status, with notes and a
+  CSV export of everything. Other days open from the date picker. You can also add an application by hand.
+- **Monthly record** (`/monthly`): the whole history. A calendar shows how many applications went out each day
+  (★ on days the goal was met). Click a date to see that day's applications and the resume files sent, with
+  download links. Below it: every application in the month, day by day, the month's total compared with the month
+  before, and a month-by-month list back to the first application.
 
 Stack:
 - Python 3.12 · FastAPI · Jinja templates
