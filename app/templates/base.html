@@ -23,11 +23,15 @@
           {% if alerts %}<span class="count" title="{{ alerts }} new update{{ 's' if alerts != 1 }} from your inbox">{{ alerts }}</span>{% endif %}</a>
         <a href="/tracker" class="{{ 'active' if path == '/tracker' or path.startswith('/applications') }}">Applications</a>
         <a href="/profile" class="{{ 'active' if path == '/profile' }}">Profile</a>
+        <a href="/guide" class="{{ 'active' if path == '/guide' }}">Guide</a>
+        {% if is_admin %}<a href="/admin/feedback" class="{{ 'active' if path.startswith('/admin') }}">Feedback</a>{% endif %}
       </nav>
       <form method="post" action="/logout" class="inline account">
         <span class="avatar" title="{{ user.email }}">{{ user.email[0]|upper }}</span>
         <button class="link" type="submit">Log out</button>
       </form>
+      {% else %}
+      <nav class="mainnav"><a href="/guide">User guide</a><a href="/login">Log in</a></nav>
       {% endif %}
     </div>
   </header>
@@ -36,6 +40,41 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="footer">Nova · your applications are private to your account</footer>
+  {% if user %}
+  <button type="button" class="feedback-fab" onclick="document.getElementById('feedback').showModal()"
+          aria-haspopup="dialog" title="Report a problem, share an idea or rate Nova">
+    <span aria-hidden="true">💬</span> Feedback
+  </button>
+  <dialog id="feedback" class="feedback-dialog" aria-labelledby="fb-title">
+    <form method="post" action="/feedback">
+      <div class="card-head">
+        <h2 id="fb-title">Tell us what you think</h2>
+        <button type="button" class="link" onclick="this.closest('dialog').close()" aria-label="Close">✕</button>
+      </div>
+      <p class="muted small">Found a problem, have an idea, or want to leave a review? It goes straight to the Nova team.</p>
+      <fieldset class="fb-kinds chips">
+        <legend class="sr-only">Type</legend>
+        {% for k in feedback_kinds %}
+        <label class="chip"><input type="radio" name="kind" value="{{ k }}" {{ 'checked' if loop.first }}><span>{{ {'Problem': '🐞 Problem', 'Idea': '💡 Idea', 'Review': '⭐ Review', 'Other': '✉️ Other'}[k] }}</span></label>
+        {% endfor %}
+      </fieldset>
+      <fieldset class="fb-stars">
+        <legend>How would you rate Nova? <span class="muted small">(optional)</span></legend>
+        {% for n in range(5, 0, -1) %}
+        <input type="radio" id="star{{ n }}" name="rating" value="{{ n }}"><label for="star{{ n }}" title="{{ n }} star{{ 's' if n > 1 }}">★<span class="sr-only"> {{ n }} star{{ 's' if n > 1 }}</span></label>
+        {% endfor %}
+      </fieldset>
+      <label>Message
+        <textarea name="message" rows="5" maxlength="4000" placeholder="What happened, or what would make Nova better? For problems, include the job site and what you expected."></textarea>
+      </label>
+      <input type="hidden" name="page" value="{{ request.url.path }}">
+      <div class="fb-actions">
+        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="submit">Send feedback</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
   {% endblock %}
 </body>
 </html>

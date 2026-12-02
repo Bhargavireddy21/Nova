@@ -21,5 +21,7 @@ services:
         sync: false
       - key: CRON_SECRET
         generateValue: true
+      - key: ADMIN_EMAILS
+        sync: false
       # Optional, add later under Environment: BASE_URL (only for a custom domain),
       # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (Gmail updates), SMTP_HOST / SMTP_USER / SMTP_PASSWORD / MAIL_FROM.

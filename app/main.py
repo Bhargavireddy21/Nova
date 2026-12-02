@@ -1,4 +1,6 @@
 import csv
+import re
+import threading
 import io
 import json
 import secrets
@@ -10,6 +12,7 @@ from pathlib import Path
 from zoneinfo import available_timezones
 
 import bcrypt
+import markdown
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
@@ -27,11 +30,14 @@ from .db import (
     STATUSES,
     ApiToken,
     Application,
+    FEEDBACK_KINDS,
     EmailEvent,
+    Feedback,
     GmailAccount,
     Profile,
     Resume,
     SessionLocal,
+    Todo,
     User,
     get_db,
     init_db,
@@ -40,6 +46,19 @@ from .db import (
 BASE = Path(__file__).parent
 EXTENSION_DIR = BASE.parent / "extension"
 TIMEZONES = available_timezones()
+GUIDE_COOKIE = "nova_guide"
+
+
+def _load_guide() -> tuple[str, str]:
+    """The user guide is USER_GUIDE.md (also readable on GitHub), rendered once at start-up."""
+    md = markdown.Markdown(extensions=["tables", "toc"], extension_configs={"toc": {"toc_depth": "2-2"}})
+    html = md.convert((BASE.parent / "USER_GUIDE.md").read_text(encoding="utf-8"))
+    # Image paths are relative to the repository (so they show on GitHub); in the app they're served from /static.
+    html = html.replace('src="app/static/', 'src="/static/').replace("<img ", '<img loading="lazy" ')
+    return html, md.toc
+
+
+GUIDE_HTML, GUIDE_TOC = _load_guide()
 
 
 @asynccontextmanager
@@ -104,8 +123,13 @@ def render(request: Request, name: str, user: User | None = None, **ctx):
             alerts = s.scalar(
                 select(func.count()).select_from(EmailEvent).where(EmailEvent.user_id == user.id, EmailEvent.seen.is_(False))
             ) or 0
-    ctx.update(user=user, flash=request.session.pop("flash", None), statuses=STATUSES, alerts=alerts)
+    ctx.update(user=user, flash=request.session.pop("flash", None), statuses=STATUSES, alerts=alerts,
+               is_admin=is_admin(user), feedback_kinds=FEEDBACK_KINDS)
     return templates.TemplateResponse(request, name, ctx)
+
+
+def is_admin(user: User | None) -> bool:
+    return bool(user and user.email.lower() in config.ADMIN_EMAILS)
 
 
 def redirect(url: str) -> RedirectResponse:
@@ -307,6 +331,11 @@ async def save_profile(
     profile.location = str(form.get("location", "")).strip()[:200]
     profile.open_to_remote = form.get("open_to_remote") == "on"
     profile.daily_goal = goal
+    if "reminder_time" in form:  # an empty value turns the reminder off; a missing field leaves it alone
+        reminder = str(form.get("reminder_time", "")).strip()
+        profile.reminder_time = reminder if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", reminder) else ""
+    elif is_new:
+        profile.reminder_time = "18:00"
     tz = str(form.get("timezone", ""))
     if tz in TIMEZONES:
         profile.timezone = tz
@@ -467,6 +496,11 @@ def dashboard(
     applied = [a for a in items if a.status != "Saved"]
     responded = counts["Interview"] + counts["Offer"] + counts["Rejected"]
     today = api.user_today(profile)
+    # Open to-dos (they carry over) plus the ones ticked off today.
+    todos = list(db.scalars(
+        select(Todo).where(Todo.user_id == user.id, (Todo.done.is_(False)) | (Todo.done_on == today))
+        .order_by(Todo.done, Todo.created_at)
+    ))
 
     # Applications sent per day, last 14 days.
     per_day = Counter(a.applied_on for a in applied if a.applied_on)
@@ -541,7 +575,145 @@ def dashboard(
         missing_skills=[s["name"] for s in top_skills if not s["have"]][:5],
         follow_ups=follow_ups[:5],
         today=today,
+        guide_hidden=request.cookies.get(GUIDE_COOKIE) == "hidden",
+        todos=todos,
+        todo_open=sum(1 for t in todos if not t.done),
+        reminder_due=api.reminder_due(profile),
     )
+
+
+# ---------- to-do list ----------
+
+def owned_todo(todo_id: int, user: User, db: Session) -> Todo:
+    item = db.get(Todo, todo_id)
+    if item is None or item.user_id != user.id:
+        raise HTTPException(status_code=404)
+    return item
+
+
+@app.post("/todos")
+def add_todo(text: str = Form(""), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    text = " ".join(text.split())[:300]
+    if text:
+        db.add(Todo(user_id=user.id, text=text, created_on=api.user_today(db.get(Profile, user.id))))
+        db.commit()
+    return redirect("/dashboard#todo")
+
+
+@app.post("/todos/{todo_id}/toggle")
+def toggle_todo(todo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    item = owned_todo(todo_id, user, db)
+    item.done = not item.done
+    item.done_on = api.user_today(db.get(Profile, user.id)) if item.done else None
+    db.commit()
+    return redirect("/dashboard#todo")
+
+
+@app.post("/todos/{todo_id}/delete")
+def delete_todo(todo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    db.delete(owned_todo(todo_id, user, db))
+    db.commit()
+    return redirect("/dashboard#todo")
+
+
+@app.post("/todos/clear-done")
+def clear_done_todos(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    for item in db.scalars(select(Todo).where(Todo.user_id == user.id, Todo.done.is_(True))):
+        db.delete(item)
+    db.commit()
+    return redirect("/dashboard#todo")
+
+
+# ---------- feedback ----------
+
+FEEDBACK_PAGES = ("/dashboard", "/tracker", "/profile", "/guide", "/applications/")
+
+
+def _email_admins(item: Feedback) -> None:
+    stars = f"{item.rating}/5 stars\n" if item.rating else ""
+    body = (
+        f"{item.kind} from {item.email or 'a user'} (page {item.page or '-'})\n{stars}\n{item.message}\n\n"
+        f"All feedback: {config.BASE_URL}/admin/feedback\n"
+    )
+    for to in config.ADMIN_EMAILS:
+        sync.send_mail(to, f"Nova feedback: {item.kind}", body)
+
+
+@app.post("/feedback")
+def send_feedback(
+    request: Request,
+    kind: str = Form("Idea"),
+    rating: str = Form(""),
+    message: str = Form(""),
+    page: str = Form(""),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    message = message.strip()[:4000]
+    stars = int(rating) if rating.isdigit() and 1 <= int(rating) <= 5 else None
+    back = page if page.startswith(FEEDBACK_PAGES) and not page.startswith("//") else "/dashboard"
+    if not message and stars is None:
+        flash(request, "Write a message or pick a star rating, then send again.")
+        return redirect(back)
+    item = Feedback(user_id=user.id, email=user.email, kind=kind if kind in FEEDBACK_KINDS else "Other",
+                    rating=stars, message=message, page=page[:200])
+    db.add(item)
+    db.commit()
+    if config.ADMIN_EMAILS and config.SMTP_HOST:
+        threading.Thread(target=_email_admins, args=(item,), daemon=True).start()
+    flash(request, "Thanks for your feedback! It goes straight to the Nova team.")
+    return redirect(back)
+
+
+def admin_user(user: User = Depends(current_user)) -> User:
+    if not is_admin(user):
+        raise HTTPException(status_code=404)
+    return user
+
+
+@app.get("/admin/feedback")
+def admin_feedback(request: Request, show: str = "open", user: User = Depends(admin_user), db: Session = Depends(get_db)):
+    items = list(db.scalars(select(Feedback).order_by(Feedback.created_at.desc())))
+    ratings = [f.rating for f in items if f.rating]
+    shown = [f for f in items if not f.resolved] if show == "open" else items
+    return render(
+        request, "admin_feedback.html", user=user, items=shown, show=show,
+        total=len(items), open_count=sum(1 for f in items if not f.resolved),
+        avg_rating=round(sum(ratings) / len(ratings), 1) if ratings else None, rating_count=len(ratings),
+        kind_counts=Counter(f.kind for f in items),
+    )
+
+
+@app.post("/admin/feedback/{item_id}/resolve")
+def resolve_feedback(item_id: int, user: User = Depends(admin_user), db: Session = Depends(get_db)):
+    item = db.get(Feedback, item_id)
+    if item is None:
+        raise HTTPException(status_code=404)
+    item.resolved = not item.resolved
+    db.commit()
+    return redirect("/admin/feedback")
+
+
+# ---------- user guide ----------
+
+@app.get("/guide")
+def guide(request: Request, db: Session = Depends(get_db)):
+    uid = request.session.get("uid")
+    user = db.get(User, uid) if uid else None
+    return render(request, "guide.html", user=user, guide_html=GUIDE_HTML, guide_toc=GUIDE_TOC)
+
+
+@app.post("/guide/{action}")
+def guide_card(action: str, user: User = Depends(current_user)):
+    # Shrinks (or brings back) the "Getting started" card on the dashboard.
+    if action not in ("hide", "show"):
+        raise HTTPException(status_code=404)
+    resp = redirect("/dashboard")
+    if action == "hide":
+        resp.set_cookie(GUIDE_COOKIE, "hidden", max_age=60 * 60 * 24 * 365, samesite="lax", httponly=True)
+    else:
+        resp.delete_cookie(GUIDE_COOKIE)
+    return resp
 
 
 # ---------- tracker ----------

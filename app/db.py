@@ -10,6 +10,8 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    inspect,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -58,6 +60,8 @@ class Profile(Base):
     # Expected pay: lowest salary the user is looking for.
     expected_pay: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pay_period: Mapped[str] = mapped_column(String(10), default="year")  # year | hour
+    # Local time ("HH:MM") for the end-of-day to-do reminder; empty turns it off.
+    reminder_time: Mapped[str] = mapped_column(String(5), default="18:00", server_default="18:00")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
     @property
@@ -160,8 +164,60 @@ engine = create_engine(config.DATABASE_URL, connect_args=_connect_args, pool_pre
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
+class Todo(Base):
+    """A to-do item on the dashboard. Open items carry over to the next day until ticked off."""
+
+    __tablename__ = "todos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(String(300))
+    done: Mapped[bool] = mapped_column(default=False)
+    created_on: Mapped[date] = mapped_column(Date)  # user's local date
+    done_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Feedback(Base):
+    """A review, problem report or idea sent with the Feedback button."""
+
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    email: Mapped[str] = mapped_column(String(255), default="")  # kept even if the account is deleted
+    kind: Mapped[str] = mapped_column(String(20), default="Idea")
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1-5 stars, optional
+    message: Mapped[str] = mapped_column(Text, default="")
+    page: Mapped[str] = mapped_column(String(200), default="")
+    resolved: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+FEEDBACK_KINDS = ["Problem", "Idea", "Review", "Other"]
+
+# Columns added after tables already existed in someone's database. create_all() only creates
+# missing tables, so these are added with ALTER TABLE on start-up.
+_ADDED_COLUMNS = {
+    "profiles": {"reminder_time": "VARCHAR(5) DEFAULT '18:00'"},
+}
+
+
+def _add_missing_columns() -> None:
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, columns in _ADDED_COLUMNS.items():
+            if not insp.has_table(table):
+                continue
+            have = {c["name"] for c in insp.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in have:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+
+
 def init_db() -> None:
     Base.metadata.create_all(engine)
+    _add_missing_columns()
 
 
 def get_db():

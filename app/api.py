@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import config, jobs
 from . import resume as resume_mod
-from .db import ApiToken, Application, Profile, Resume, User, get_db
+from .db import ApiToken, Application, Profile, Resume, Todo, User, get_db
 
 router = APIRouter(prefix="/api")
 
@@ -62,14 +62,24 @@ def token_user(authorization: str = Header(""), db: Session = Depends(get_db)) -
 
 # ---------- dates ----------
 
-def user_today(profile: Profile | None) -> date:
+def user_now(profile: Profile | None) -> datetime:
     tz = timezone.utc
     if profile and profile.timezone:
         try:
             tz = ZoneInfo(profile.timezone)
         except (ZoneInfoNotFoundError, ValueError):
             pass
-    return datetime.now(tz).date()
+    return datetime.now(tz)
+
+
+def user_today(profile: Profile | None) -> date:
+    return user_now(profile).date()
+
+
+def reminder_due(profile: Profile | None) -> bool:
+    """True once the user's local time has passed their end-of-day reminder time."""
+    t = (profile.reminder_time if profile else "") or ""
+    return bool(t) and user_now(profile).strftime("%H:%M") >= t
 
 
 def pick_local_date(value: str | None, profile: Profile | None) -> date:
@@ -224,4 +234,22 @@ def record_application(body: ApplicationIn, user: User = Depends(token_user), db
         "today": applied_count(db, user.id, day),
         "daily_goal": profile.daily_goal if profile else 3,
         "app_url": f"{config.BASE_URL}/applications/{item.id}",
+    }
+
+
+@router.get("/todos")
+def todos_for_reminder(user: User = Depends(token_user), db: Session = Depends(get_db)):
+    """What the extension shows in the end-of-day reminder."""
+    profile = db.get(Profile, user.id)
+    today = user_today(profile)
+    open_items = list(db.scalars(
+        select(Todo).where(Todo.user_id == user.id, Todo.done.is_(False)).order_by(Todo.created_at)
+    ))
+    return {
+        "open": [{"id": t.id, "text": t.text} for t in open_items],
+        "reminder_time": (profile.reminder_time if profile else "") or "",
+        "today": today.isoformat(),
+        "applied_today": applied_count(db, user.id, today),
+        "daily_goal": profile.daily_goal if profile else 3,
+        "dashboard_url": f"{config.BASE_URL}/dashboard#todo",
     }

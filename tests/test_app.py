@@ -102,3 +102,20 @@ def test_extension_zip_has_manifest_and_server_address(client):
     names = z.namelist()
     assert "nova-extension/manifest.json" in names and "nova-extension/content.js" in names
     assert json.loads(z.read("nova-extension/server.json"))["app_url"].startswith("http")
+
+
+def test_user_guide_page_and_dashboard_card(client):
+    # The guide is readable before signing up.
+    r = client.get("/guide")
+    assert r.status_code == 200 and "Install the Chrome extension" in r.text and 'id="troubleshooting"' in r.text
+
+    signup(client, "guide@example.com")
+    page = client.get("/dashboard").text
+    assert "Getting started with Nova" in page and 'href="/guide"' in page
+
+    # Hiding shrinks it to a one-line link that stays on top of the dashboard.
+    client.post("/guide/hide")
+    page = client.get("/dashboard").text
+    assert "Getting started with Nova" not in page and "Read the user guide" in page
+    client.post("/guide/show")
+    assert "Getting started with Nova" in client.get("/dashboard").text

@@ -59,3 +59,6 @@ COUNTRIES = {
     "sg": "Singapore",
     "za": "South Africa",
 }
+
+# Emails (comma separated) that can read feedback at /admin/feedback and get an email for each one (if SMTP is set).
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}

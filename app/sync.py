@@ -96,15 +96,24 @@ def notify_by_email(user: User, events: list[EmailEvent], apps: dict[int, Applic
         a = apps.get(e.application_id)
         if a:
             lines.append(f"- {a.title} at {a.company}: {e.old_status} -> {e.new_status}\n  Email: \"{e.subject}\"")
-    msg = EmailMessage()
-    msg["Subject"] = f"Nova: {len(lines)} application update{'s' if len(lines) != 1 else ''}"
-    msg["From"] = config.MAIL_FROM
-    msg["To"] = user.email
-    msg.set_content(
+    send_mail(
+        user.email,
+        f"Nova: {len(lines)} application update{'s' if len(lines) != 1 else ''}",
         "We found new replies in your inbox and updated your applications:\n\n"
         + "\n".join(lines)
-        + f"\n\nReview or undo any change on your dashboard: {config.BASE_URL}/dashboard\n"
+        + f"\n\nReview or undo any change on your dashboard: {config.BASE_URL}/dashboard\n",
     )
+
+
+def send_mail(to: str, subject: str, body: str) -> None:
+    """Send a plain-text email. Does nothing unless SMTP is configured; failures are logged, not raised."""
+    if not (config.SMTP_HOST and config.MAIL_FROM and to):
+        return
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = config.MAIL_FROM
+    msg["To"] = to
+    msg.set_content(body)
     try:
         with smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=20) as s:
             s.starttls()

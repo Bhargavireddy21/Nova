@@ -114,6 +114,12 @@
           <output>{{ profile.daily_goal or 3 }}</output>
         </span>
       </label>
+      <label id="reminder">End-of-day reminder
+        <span class="goal-row">
+          <input type="time" name="reminder_time" value="{{ profile.reminder_time if profile.reminder_time is not none else '18:00' }}" style="max-width: 160px">
+          <span class="muted small">The Nova extension shows a desktop notification at this time if your to-do list has open items. Clear the time to turn it off.</span>
+        </span>
+      </label>
     </fieldset>
 
     <input type="hidden" name="timezone" id="tz" value="{{ profile.timezone or '' }}">
@@ -124,7 +130,7 @@
 
 {% if not welcome %}
 <section class="card profile" id="extension">
-  <h2>Chrome extension <span class="muted small">· records applications for you</span></h2>
+  <h2>Chrome extension <a class="small" href="/guide#4-install-the-chrome-extension">Help installing ↗</a> <span class="muted small">· records applications for you</span></h2>
   <p class="muted small">Apply on LinkedIn, Indeed, Workday, Greenhouse, Lever and other job sites as usual. When the site
     confirms your application, the extension saves the role, company, location, description, pay and the resume you
     attached, under today's date. On any other page, click the extension and press <strong>Record application</strong>.</p>

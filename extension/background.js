@@ -180,5 +180,63 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true; // respond asynchronously
 });
 
-chrome.runtime.onStartup.addListener(() => updateBadge());
-chrome.runtime.onInstalled.addListener(() => updateBadge());
+// ---------- end-of-day to-do reminder ----------
+// Every few minutes, compare the local time with the reminder time set on the Nova Profile page.
+// Once it has passed, show one desktop notification per day if the to-do list still has open items.
+
+const REMINDER_ALARM = "todo-reminder";
+const REMINDER_REFRESH_MS = 60 * 60 * 1000; // re-read the reminder time from Nova at most hourly
+
+function scheduleReminder() {
+  chrome.alarms.create(REMINDER_ALARM, { delayInMinutes: 1, periodInMinutes: 5 });
+}
+
+function localTime() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+async function checkReminder() {
+  const { token } = await getSettings();
+  if (!token) return;
+  const today = localDate();
+  const s = await chrome.storage.local.get(["remindedOn", "reminderTime", "reminderFetchedAt"]);
+  if (s.remindedOn === today) return;
+
+  let time = s.reminderTime;
+  const stale = !s.reminderFetchedAt || Date.now() - s.reminderFetchedAt > REMINDER_REFRESH_MS;
+  if (time === undefined || stale || localTime() >= (time || "99:99")) {
+    let data;
+    try { data = await api("/api/todos"); } catch (_) { return; } // site asleep or offline: try again later
+    time = data.reminder_time || "";
+    await chrome.storage.local.set({ reminderTime: time, reminderFetchedAt: Date.now() });
+    if (!time || localTime() < time) return;
+
+    await chrome.storage.local.set({ remindedOn: today, reminderUrl: data.dashboard_url });
+    if (!data.open.length) return;
+    const n = data.open.length;
+    const list = data.open.slice(0, 4).map((t) => "• " + t.text).join("\n");
+    chrome.notifications.create(`todo-${today}`, {
+      type: "basic",
+      iconUrl: "icons/icon128.png",
+      title: `${n} thing${n === 1 ? "" : "s"} left on your to-do list`,
+      message: list + (n > 4 ? `\n…and ${n - 4} more` : ""),
+      contextMessage: `Applied today: ${data.applied_today} of ${data.daily_goal}`,
+      priority: 2,
+      requireInteraction: true,
+    });
+  }
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === REMINDER_ALARM) checkReminder();
+});
+chrome.notifications.onClicked.addListener(async (id) => {
+  if (!id.startsWith("todo-")) return;
+  const { reminderUrl } = await chrome.storage.local.get("reminderUrl");
+  if (reminderUrl) chrome.tabs.create({ url: reminderUrl });
+  chrome.notifications.clear(id);
+});
+
+chrome.runtime.onStartup.addListener(() => { updateBadge(); scheduleReminder(); });
+chrome.runtime.onInstalled.addListener(() => { updateBadge(); scheduleReminder(); });

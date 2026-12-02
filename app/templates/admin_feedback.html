@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Feedback · Nova{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Feedback</h1>
+    <p class="muted">Reviews, problems and ideas from everyone using this Nova site. Only admins see this page.</p>
+  </div>
+</div>
+<section class="tiles">
+  <div class="tile card"><span class="tile-label">Open</span><span class="tile-value">{{ open_count }}</span></div>
+  <div class="tile card"><span class="tile-label">Total</span><span class="tile-value">{{ total }}</span></div>
+  <div class="tile card"><span class="tile-label">Average rating</span>
+    <span class="tile-value">{{ avg_rating ~ ' ★' if avg_rating else '–' }}<small>{{ ' · ' ~ rating_count ~ ' rating' ~ ('s' if rating_count != 1) if rating_count }}</small></span></div>
+  <div class="tile card"><span class="tile-label">Problems</span><span class="tile-value">{{ kind_counts['Problem'] }}</span></div>
+  <div class="tile card"><span class="tile-label">Ideas</span><span class="tile-value">{{ kind_counts['Idea'] }}</span></div>
+</section>
+<div class="tabs" role="tablist">
+  <a class="tab {{ 'active' if show == 'open' }}" href="/admin/feedback?show=open">Open</a>
+  <a class="tab {{ 'active' if show != 'open' }}" href="/admin/feedback?show=all">All</a>
+</div>
+{% if items %}
+<ul class="fb-list">
+  {% for f in items %}
+  <li class="card {{ 'resolved' if f.resolved }}">
+    <div class="card-head">
+      <div>
+        <span class="badge">{{ f.kind }}</span>
+        {% if f.rating %}<span class="fb-rating" aria-label="{{ f.rating }} out of 5 stars">{{ '★' * f.rating }}<span class="muted">{{ '★' * (5 - f.rating) }}</span></span>{% endif %}
+        <span class="muted small">· {{ f.email or 'deleted account' }} · {{ f.created_at.strftime('%b %d, %Y %H:%M') }} UTC{{ ' · on ' ~ f.page if f.page }}</span>
+      </div>
+      <form method="post" action="/admin/feedback/{{ f.id }}/resolve" class="inline">
+        <button class="secondary small-btn">{{ 'Reopen' if f.resolved else 'Mark resolved' }}</button>
+      </form>
+    </div>
+    {% if f.message %}<p class="fb-message">{{ f.message }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<section class="card"><p class="muted">{{ 'No open feedback. 🎉' if show == 'open' else 'No feedback yet.' }}</p></section>
+{% endif %}
+{% endblock %}

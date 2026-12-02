@@ -1,6 +1,42 @@
 {% extends "base.html" %}
 {% block title %}Dashboard · Nova{% endblock %}
 {% block content %}
+{% if guide_hidden %}
+<div class="guide-bar">
+  <span>📘 Need help installing or using Nova? <a href="/guide">Read the user guide</a></span>
+  <form method="post" action="/guide/show" class="inline"><button class="link small">Show getting started</button></form>
+</div>
+{% else %}
+{% set steps = [
+  ("Set up your profile", "Role, skills, resumes and a daily goal.", true, "/profile"),
+  ("Install the Chrome extension", "Download it, load it in Chrome and paste your connection code.", extension_connected, "/guide#4-install-the-chrome-extension"),
+  ("Apply as usual", "On LinkedIn, Indeed, Workday and more, each application is recorded with the resume you sent.", applied_count > 0, "/guide#5-applying-for-jobs"),
+  ("Track every day here", "Today's count, your streak and every past day, one click away.", done_today > 0, "/guide#6-your-dashboard"),
+] %}
+<section class="card guide-card" aria-labelledby="gs-title">
+  <div class="card-head">
+    <div>
+      <h2 id="gs-title">📘 Getting started with Nova</h2>
+      <p class="muted small">Four steps. The user guide walks through each one click by click, with fixes for common problems.</p>
+    </div>
+    <div class="guide-card-actions">
+      <a class="button" href="/guide">Open the user guide</a>
+      <form method="post" action="/guide/hide" class="inline"><button class="secondary">Hide</button></form>
+    </div>
+  </div>
+  <ol class="gs-steps">
+    {% for title, text, done, link in steps %}
+    <li class="{{ 'done' if done }}">
+      <span class="gs-num" aria-hidden="true">{{ '✓' if done else loop.index }}</span>
+      <div>
+        <a href="{{ link }}"><strong>{{ title }}</strong></a>{% if done %}<span class="sr-only"> (done)</span>{% endif %}
+        <p class="muted small">{{ text }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
 <div class="page-head">
   <div>
     <h1>Hi{{ ' ' ~ profile.full_name.split(' ')[0] if profile.full_name }} 👋</h1>
@@ -20,7 +56,7 @@
 <p class="error card">Inbox check problem: {{ gmail_account.last_error }} <a href="/gmail/connect">Reconnect Gmail</a></p>
 {% endif %}
 
-{% if not extension_connected %}
+{% if not extension_connected and guide_hidden %}
 <section class="card nudge">
   <div>
     <strong>Record applications automatically</strong>
@@ -82,6 +118,46 @@
   <div class="tile card"><span class="tile-label">Interviews</span><span class="tile-value">{{ interviews }}</span></div>
   <div class="tile card"><span class="tile-label">Response rate</span>
     <span class="tile-value">{{ response_rate ~ '%' if response_rate is not none else '–' }}</span></div>
+</section>
+
+<section class="card todo-card" id="todo" aria-labelledby="todo-title">
+  <div class="card-head">
+    <h2 id="todo-title">✅ To-do {% if todo_open %}<span class="count">{{ todo_open }}</span>{% endif %}</h2>
+    <span class="muted small">
+      {% if profile.reminder_time %}Reminder at {{ profile.reminder_time }} on your desktop · <a href="/profile#reminder">change</a>
+      {% else %}End-of-day reminder is off · <a href="/profile#reminder">turn on</a>{% endif %}
+    </span>
+  </div>
+  {% if reminder_due and todo_open %}
+  <p class="todo-alert" role="status">⏰ It's the end of the day. {{ todo_open }} thing{{ 's' if todo_open != 1 }} still open. Finish {{ 'them' if todo_open != 1 else 'it' }} or carry {{ 'them' if todo_open != 1 else 'it' }} over to tomorrow.</p>
+  {% endif %}
+  <form method="post" action="/todos" class="todo-add">
+    <label class="sr-only" for="todo-text">New to-do</label>
+    <input id="todo-text" name="text" maxlength="300" required autocomplete="off"
+           placeholder="Add something to do, e.g. “Follow up with Acme recruiter” or “Tailor resume for analyst roles”">
+    <button type="submit">Add</button>
+  </form>
+  {% if todos %}
+  <ul class="todo-list">
+    {% for t in todos %}
+    <li class="{{ 'done' if t.done }}">
+      <form method="post" action="/todos/{{ t.id }}/toggle" class="inline">
+        <button class="todo-check" aria-label="{{ 'Mark as not done' if t.done else 'Mark as done' }}: {{ t.text }}">{{ '✓' if t.done }}</button>
+      </form>
+      <span class="todo-text">{{ t.text }}</span>
+      {% if not t.done and t.created_on < today %}<span class="muted small">from {{ t.created_on.strftime('%b %d') }}</span>{% endif %}
+      <form method="post" action="/todos/{{ t.id }}/delete" class="inline todo-del">
+        <button class="link small" aria-label="Delete: {{ t.text }}">✕</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if todos|selectattr('done')|list %}
+  <form method="post" action="/todos/clear-done" class="inline"><button class="link small">Clear finished</button></form>
+  {% endif %}
+  {% else %}
+  <p class="muted small">Nothing on your list. Unfinished items carry over to the next day, and the Nova extension reminds you about them at the end of the day.</p>
+  {% endif %}
 </section>
 
 <div class="dash-grid">

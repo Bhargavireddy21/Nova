@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}User guide · Nova{% endblock %}
+{% block content %}
+{% if not user %}
+<div class="guide-auth card">
+  <span>Already have an account? <a href="/login">Log in</a></span>
+  <a class="button" href="/signup">Create your account</a>
+</div>
+{% endif %}
+<div class="guide-layout">
+  <nav class="guide-toc card" aria-label="Guide contents">
+    <strong>Contents</strong>
+    {{ guide_toc|safe }}
+    <a class="button secondary guide-print" href="#" onclick="window.print(); return false;">Print / save as PDF</a>
+  </nav>
+  <article class="guide card">
+    {{ guide_html|safe }}
+    <p class="guide-top"><a href="#">↑ Back to top</a></p>
+  </article>
+</div>
+{% endblock %}
