@@ -6,7 +6,11 @@ load_dotenv()
 
 
 def _database_url() -> str:
-    url = os.getenv("DATABASE_URL", "sqlite:///./jobhunt.db")
+    url = os.getenv("DATABASE_URL", "").strip()
+    if os.getenv("RENDER") and not url.startswith(("postgres://", "postgresql")):
+        # Render's free disk is wiped on every deploy, so a SQLite file there would lose everyone's data.
+        raise RuntimeError("Set DATABASE_URL to a Postgres URL (e.g. from neon.tech) in Render's Environment settings.")
+    url = url or "sqlite:///./jobhunt.db"
     # Hosted Postgres providers hand out postgres:// or postgresql:// URLs;
     # SQLAlchemy needs the driver named to use psycopg 3.
     if url.startswith("postgres://"):
@@ -22,7 +26,8 @@ DEFAULT_COUNTRY = os.getenv("DEFAULT_COUNTRY", "ca")
 SECURE_COOKIES = os.getenv("SECURE_COOKIES", "false").lower() == "true"
 
 # Public address of the app, used for the Google sign-in redirect and links in emails.
-BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+# On Render it defaults to the service's own https://<name>.onrender.com address.
+BASE_URL = (os.getenv("BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://127.0.0.1:8000").rstrip("/")
 
 # Gmail connection (Google Cloud OAuth client, type "Web application").
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")

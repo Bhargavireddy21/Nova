@@ -113,12 +113,12 @@ class ResumeIn(BaseModel):
 
 class ApplicationIn(BaseModel):
     url: str = Field(max_length=2000)
-    title: str = Field("", max_length=300)
-    company: str = Field("", max_length=300)
-    location: str = Field("", max_length=300)
-    salary: str = Field("", max_length=100)
+    title: str = Field("", max_length=2000)  # trimmed to fit below
+    company: str = Field("", max_length=2000)  # trimmed to fit below
+    location: str = Field("", max_length=2000)  # trimmed to fit below
+    salary: str = Field("", max_length=2000)  # trimmed to fit below
     description: str = Field("", max_length=60_000)
-    source: str = Field("", max_length=60)
+    source: str = Field("", max_length=2000)  # trimmed to fit below
     status: str = "Applied"
     local_date: str | None = None
     resume: ResumeIn | None = None

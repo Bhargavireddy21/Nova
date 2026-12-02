@@ -19,19 +19,7 @@ services:
         value: ca
       - key: DATABASE_URL
         sync: false
-      - key: BASE_URL
-        sync: false
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
       - key: CRON_SECRET
         generateValue: true
-      - key: SMTP_HOST
-        sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
-        sync: false
-      - key: MAIL_FROM
-        sync: false
+      # Optional, add later under Environment: BASE_URL (only for a custom domain),
+      # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (Gmail updates), SMTP_HOST / SMTP_USER / SMTP_PASSWORD / MAIL_FROM.

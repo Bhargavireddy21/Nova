@@ -88,3 +88,12 @@ def test_rejects_non_web_urls_and_bad_resume(client):
     assert client.post("/api/applications", headers=h, json={**JOB, "url": "javascript:alert(1)"}).status_code == 422
     bad = {"filename": "x.exe", "data_b64": base64.b64encode(b"MZ").decode()}
     assert client.post("/api/applications", headers=h, json={**JOB, "resume": bad}).status_code == 422
+
+
+def test_long_fields_are_trimmed_not_rejected(client):
+    signup(client, "long@example.com")
+    h = connect_extension(client)
+    r = client.post("/api/applications", headers=h, json={
+        **JOB, "url": "https://example.com/jobs/long", "title": "T" * 900, "company": "C" * 900,
+        "location": "L" * 900, "salary": "$" + "9" * 500, "source": "S" * 200})
+    assert r.status_code == 200 and r.json()["title"] == "T" * 300

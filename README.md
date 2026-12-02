@@ -81,8 +81,11 @@ pytest -q
 2. **Code:** push this folder to a GitHub repository. The `.gitignore` keeps `.env` and the local database out.
 3. **Hosting:** on [Render](https://render.com), choose **New → Blueprint** and pick the repository. `render.yaml`
    sets everything up:
-   - Render asks for `DATABASE_URL` and `BASE_URL`, which is the `https://<name>.onrender.com` address.
-   - `SECRET_KEY` and `CRON_SECRET` are generated for you.
+   - Render asks only for `DATABASE_URL`. Paste the Neon string. The app refuses to start on Render without it,
+     because Render's free disk is wiped on each deploy.
+   - `SECRET_KEY` and `CRON_SECRET` are generated for you. The public address is detected automatically. Set
+     `BASE_URL` only if you add a custom domain.
+   - Add the optional Gmail and SMTP settings later under the service's **Environment** tab.
 4. Share the link. Friends sign up, then install the extension from their Profile page.
 
 Free Render services sleep after 15 minutes idle, so the first visit after a break takes about 30 seconds.
@@ -108,7 +111,7 @@ Setup (once, by you):
    authorised redirect URI `http://127.0.0.1:8000/gmail/callback` for local use and
    `https://<your-app>.onrender.com/gmail/callback` for production.
 5. Put the client ID and secret in `.env` (or Render) as `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, and set
-   `BASE_URL` to the app's address.
+   `BASE_URL` to the app's address (on Render this is automatic unless you use a custom domain).
 6. Optional notification emails: fill the `SMTP_*` settings (for example Gmail SMTP with an app password, or a free
    Brevo/Resend account).
 
