@@ -55,3 +55,100 @@ def test_feedback_is_saved_and_only_admins_see_it(client, monkeypatch):
     client.post(f"/admin/feedback/{fid}/resolve")
     assert "Love it" not in client.get("/admin/feedback").text
     assert "Love it" in client.get("/admin/feedback?show=all").text
+
+
+def test_feedback_is_emailed_privately_with_reply_to(client, monkeypatch):
+    from app import main, sync
+
+    sent = []
+    monkeypatch.setattr(config, "FEEDBACK_EMAIL", "owner@example.com")
+    monkeypatch.setattr(config, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(sync, "send_mail", lambda to, subject, body, reply_to="": sent.append((to, subject, body, reply_to)))
+
+    class NowThread:  # run the email "thread" straight away
+        def __init__(self, target, args, daemon):
+            self.target, self.args = target, args
+
+        def start(self):
+            self.target(*self.args)
+
+    monkeypatch.setattr(main.threading, "Thread", NowThread)
+    signup(client, "writer@example.com")
+    client.post("/feedback", data={"kind": "Problem", "rating": "2", "message": "Indeed didn't record\nmore detail",
+                                   "page": "/tracker"})
+    assert len(sent) == 1
+    to, subject, body, reply_to = sent[0]
+    assert to == "owner@example.com" and reply_to == "writer@example.com"
+    assert subject == "Nova problem: Indeed didn't record"
+    assert "★★☆☆☆ (2/5)" in body and "/tracker" in body and "more detail" in body
+
+    # The address is private: never shown on any page.
+    for path in ("/dashboard", "/profile", "/guide", "/monthly", "/tracker"):
+        assert "owner@example.com" not in client.get(path).text
+    client.post("/logout")
+    for path in ("/welcome", "/login", "/signup"):
+        assert "owner@example.com" not in client.get(path).text
+
+
+def test_mail_goes_through_resend_https_when_key_is_set(monkeypatch):
+    from app import sync
+
+    calls = []
+
+    class Ok:
+        status_code = 200
+        text = "{}"
+
+    monkeypatch.setattr(config, "RESEND_API_KEY", "re_test_key")
+    monkeypatch.setattr(sync.httpx, "post", lambda url, **kw: calls.append((url, kw)) or Ok())
+    assert sync.send_mail("owner@example.com", "Nova review: hi", "body", reply_to="jamie@example.com") is True
+    url, kw = calls[0]
+    assert url == "https://api.resend.com/emails"
+    assert kw["headers"]["Authorization"] == "Bearer re_test_key"
+    assert kw["json"]["to"] == ["owner@example.com"] and kw["json"]["reply_to"] == "jamie@example.com"
+    # A refused email is reported, not raised.
+    Ok.status_code = 403
+    assert sync.send_mail("owner@example.com", "s", "b") is False
+    monkeypatch.setattr(config, "RESEND_API_KEY", "")
+    monkeypatch.setattr(config, "SMTP_HOST", "")
+    assert sync.send_mail("owner@example.com", "s", "b") is False
+
+
+def test_signup_refuses_email_with_spaces_or_line_breaks(client):
+    for bad in ("a b@example.com", "a@example.com\r\nBcc: x@example.com"):
+        r = client.post("/signup", data={"email": bad, "password": "password123"})
+        assert "Enter a valid email address." in r.text
+
+
+def test_signups_sheet_is_admin_only_and_tracks_logins(client, monkeypatch):
+    import io as _io
+    from openpyxl import load_workbook
+
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {"boss@example.com"})
+    monkeypatch.setattr(config, "ADMIN_SHEET_KEY", "k" * 40)
+    client.post("/signup", data={"email": "member@example.com", "password": "password123"})
+    client.post("/logout")
+    client.post("/login", data={"email": "member@example.com", "password": "password123"})
+    # An ordinary user can't see any of it.
+    assert client.get("/admin/users").status_code == 404
+    assert client.get("/admin/users.xlsx").status_code == 404
+    assert "Users</a>" not in client.get("/dashboard").text
+    client.post("/logout")
+    # Without the right key the live link is invisible.
+    assert client.get("/admin/signups.csv").status_code == 404
+    assert client.get("/admin/signups.csv?key=wrong").status_code == 404
+    feed = client.get("/admin/signups.csv?key=" + "k" * 40)
+    assert feed.status_code == 200 and "member@example.com" in feed.text
+    row = next(l for l in feed.text.splitlines() if "member@example.com" in l).split(",")
+    assert row[6] == "2"  # signed up + logged in again
+
+    client.post("/signup", data={"email": "boss@example.com", "password": "password123"})
+    page = client.get("/admin/users").text
+    assert "member@example.com" in page and "admin/signups.csv?key=" in page
+    x = client.get("/admin/users.xlsx")
+    ws = load_workbook(_io.BytesIO(x.content)).active
+    emails = [c.value for c in ws["B"]]
+    assert emails[0] == "Email" and "member@example.com" in emails and "boss@example.com" in emails
+
+    monkeypatch.setattr(config, "ADMIN_SHEET_KEY", "")
+    assert client.get("/admin/signups.csv?key=").status_code == 404

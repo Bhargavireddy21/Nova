@@ -4,8 +4,8 @@
 <div class="page-head">
   <div>
     <h1>{{ "Today's applications" if day == today else day.strftime('%A, %B %d, %Y') }}</h1>
-    <p class="muted">{% if day == today %}{{ day.strftime('%A, %B %d') }} · {% endif %}{{ total }} here ·
-      <a href="/monthly{{ '?day=' ~ day if day != today }}">see all {{ all_time }} in your monthly record →</a></p>
+    <p class="muted">{% if day == today %}{{ day.strftime('%A, %B %d') }} · {% endif %}{{ total }} job{{ 's' if total != 1 }} on this list ·
+      <a href="/monthly{{ '?day=' ~ day if day != today }}">{{ all_time }} application{{ 's' if all_time != 1 }} sent in total: see your monthly record →</a></p>
   </div>
   <div class="head-actions">
     <form method="get" action="/tracker" class="inline day-picker">

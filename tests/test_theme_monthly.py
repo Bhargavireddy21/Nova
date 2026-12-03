@@ -99,7 +99,7 @@ def test_applications_page_shows_today_and_monthly_has_everything(client):
     assert "Today&#39;s applications" in page
     assert "Applied Today" in page and "Saved For Later" in page
     assert "Last Year Role" not in page
-    assert "see all 2 in your monthly record" in page
+    assert "2 applications sent in total: see your monthly record" in page
 
     # An older day still opens (that's where Monthly's "Edit" link goes), with a way back.
     old = client.get("/tracker?day=2025-06-03").text

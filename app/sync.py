@@ -2,6 +2,8 @@
 
 import logging
 import smtplib
+
+import httpx
 import threading
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -89,7 +91,7 @@ def sync_user(db: Session, account: GmailAccount, client=None) -> list[EmailEven
 
 def notify_by_email(user: User, events: list[EmailEvent], apps: dict[int, Application]) -> None:
     """Email the user a summary of status changes. Does nothing unless SMTP is configured."""
-    if not (config.SMTP_HOST and config.MAIL_FROM and events):
+    if not (mail_enabled() and events):
         return
     lines = []
     for e in events:
@@ -105,14 +107,41 @@ def notify_by_email(user: User, events: list[EmailEvent], apps: dict[int, Applic
     )
 
 
-def send_mail(to: str, subject: str, body: str) -> None:
-    """Send a plain-text email. Does nothing unless SMTP is configured; failures are logged, not raised."""
-    if not (config.SMTP_HOST and config.MAIL_FROM and to):
-        return
+def mail_enabled() -> bool:
+    return bool(config.RESEND_API_KEY or (config.SMTP_HOST and config.MAIL_FROM))
+
+
+def _send_resend(to: str, subject: str, body: str, reply_to: str) -> bool:
+    payload = {"from": config.RESEND_FROM, "to": [to], "subject": subject, "text": body}
+    if reply_to:
+        payload["reply_to"] = reply_to
+    try:
+        r = httpx.post("https://api.resend.com/emails", json=payload, timeout=20,
+                       headers={"Authorization": f"Bearer {config.RESEND_API_KEY}"})
+    except httpx.HTTPError as exc:
+        log.warning("Could not send email through Resend: %s", exc)
+        return False
+    if r.status_code >= 300:
+        log.warning("Resend refused the email (%s): %s", r.status_code, r.text[:300])
+        return False
+    return True
+
+
+def send_mail(to: str, subject: str, body: str, reply_to: str = "") -> bool:
+    """Send a plain-text email through Resend (if RESEND_API_KEY is set) or SMTP. Does nothing unless one is
+    configured; failures are logged, not raised. Returns True when the email was handed over for delivery."""
+    if not (mail_enabled() and to):
+        return False
+    if any(c in (reply_to or "") for c in "\r\n"):
+        reply_to = ""
+    if config.RESEND_API_KEY:
+        return _send_resend(to, subject, body, reply_to)
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = config.MAIL_FROM
     msg["To"] = to
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg.set_content(body)
     try:
         with smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=20) as s:
@@ -120,8 +149,10 @@ def send_mail(to: str, subject: str, body: str) -> None:
             if config.SMTP_USER:
                 s.login(config.SMTP_USER, config.SMTP_PASSWORD)
             s.send_message(msg)
+        return True
     except (smtplib.SMTPException, OSError) as exc:
         log.warning("Could not send notification email: %s", exc)
+        return False
 
 
 def sync_account_and_notify(db: Session, account: GmailAccount) -> list[EmailEvent]:

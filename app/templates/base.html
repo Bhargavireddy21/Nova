@@ -38,7 +38,8 @@
         <a href="/monthly" class="{{ 'active' if path == '/monthly' }}">Monthly</a>
         <a href="/profile" class="{{ 'active' if path == '/profile' }}">Profile</a>
         <a href="/guide" class="{{ 'active' if path == '/guide' }}">Guide</a>
-        {% if is_admin %}<a href="/admin/feedback" class="{{ 'active' if path.startswith('/admin') }}">Feedback</a>{% endif %}
+        {% if is_admin %}<a href="/admin/feedback" class="{{ 'active' if path.startswith('/admin/feedback') }}">Feedback</a>
+        <a href="/admin/users" class="{{ 'active' if path.startswith('/admin/users') }}">Users</a>{% endif %}
       </nav>
       {% set extra = '' %}<form method="post" action="/theme" class="inline" data-theme-form>
         <input type="hidden" name="theme" value="{{ 'dark' if theme == 'light' else 'light' }}">

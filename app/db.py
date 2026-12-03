@@ -35,6 +35,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    login_count: Mapped[int] = mapped_column(Integer, default=0)
 
 
 EXPERIENCE_LEVELS = ["Student / intern", "Entry level (0-2 yrs)", "Mid level (3-5 yrs)", "Senior (5+ yrs)"]
@@ -200,6 +202,7 @@ FEEDBACK_KINDS = ["Problem", "Idea", "Review", "Other"]
 # missing tables, so these are added with ALTER TABLE on start-up.
 _ADDED_COLUMNS = {
     "profiles": {"reminder_time": "VARCHAR(5) DEFAULT '18:00'"},
+    "users": {"last_login_at": "TIMESTAMP WITH TIME ZONE", "login_count": "INTEGER DEFAULT 0"},
 }
 
 

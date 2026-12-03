@@ -39,6 +39,10 @@ SYNC_MINUTES = int(os.getenv("SYNC_MINUTES", "15"))
 CRON_SECRET = os.getenv("CRON_SECRET", "")
 
 # Optional SMTP settings for "your application status changed" emails.
+# Email over HTTPS with Resend (resend.com). Use this on Render's free plan, which blocks SMTP ports.
+# Without your own domain, Resend delivers only to the address you signed up with: right for feedback.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RESEND_FROM = os.getenv("RESEND_FROM", "Nova <onboarding@resend.dev>").strip()
 SMTP_HOST = os.getenv("SMTP_HOST", "")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "")
@@ -59,6 +63,13 @@ COUNTRIES = {
     "sg": "Singapore",
     "za": "South Africa",
 }
+
+# Where every piece of feedback is emailed. Set it in the environment (never in code: the repository is public)
+# and it is never shown in the app.
+FEEDBACK_EMAIL = os.getenv("FEEDBACK_EMAIL", "").strip()
+
+# Secret key for the live sign-ups sheet link (Excel "From Web" refreshes from it). Empty turns the link off.
+ADMIN_SHEET_KEY = os.getenv("ADMIN_SHEET_KEY", "").strip()
 
 # Emails (comma separated) that can read feedback at /admin/feedback and get an email for each one (if SMTP is set).
 ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}

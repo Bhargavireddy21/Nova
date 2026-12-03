@@ -23,5 +23,16 @@ services:
         generateValue: true
       - key: ADMIN_EMAILS
         sync: false
-      # Optional, add later under Environment: BASE_URL (only for a custom domain),
-      # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (Gmail updates), SMTP_HOST / SMTP_USER / SMTP_PASSWORD / MAIL_FROM.
+      # Secret for the admin's live sign-ups sheet link (/admin/users shows it to admins only).
+      - key: ADMIN_SHEET_KEY
+        generateValue: true
+      # Feedback by email: every piece of feedback is sent to FEEDBACK_EMAIL. Render's free plan blocks SMTP,
+      # so mail goes through Resend's HTTPS API (free; sign up at resend.com with the FEEDBACK_EMAIL address).
+      # Values are entered in Render, never committed.
+      - key: FEEDBACK_EMAIL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      # Optional, add later under Environment: BASE_URL (only for a custom domain), SMTP_HOST / SMTP_PORT /
+      # SMTP_USER / SMTP_PASSWORD / MAIL_FROM instead of Resend (paid Render plans only),
+      # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (Gmail updates).

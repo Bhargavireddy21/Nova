@@ -1,4 +1,5 @@
 import csv
+import hmac
 import re
 import threading
 import io
@@ -7,7 +8,7 @@ import secrets
 import zipfile
 from collections import Counter
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import available_timezones
 
@@ -262,7 +263,7 @@ def signup(
 ):
     email = email.strip().lower()
     error = None
-    if "@" not in email or len(email) > 255:
+    if "@" not in email or len(email) > 255 or any(c.isspace() or ord(c) < 32 for c in email):
         error = "Enter a valid email address."
     elif not 8 <= len(password.encode()) <= 72:
         error = "Password must be 8 to 72 characters."
@@ -271,7 +272,8 @@ def signup(
     if error:
         return render(request, "signup.html", error=error, email=email)
 
-    user = User(email=email, password_hash=bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode())
+    user = User(email=email, password_hash=bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(),
+                last_login_at=datetime.now(timezone.utc), login_count=1)
     db.add(user)
     db.commit()
     request.session.clear()
@@ -296,6 +298,9 @@ def login(
     pw = password.encode()
     if user is None or len(pw) > 72 or not bcrypt.checkpw(pw, user.password_hash.encode()):
         return render(request, "login.html", error="Wrong email or password.", email=email)
+    user.last_login_at = datetime.now(timezone.utc)
+    user.login_count = (user.login_count or 0) + 1
+    db.commit()
     request.session.clear()
     request.session["uid"] = user.id
     return redirect("/dashboard" if db.get(Profile, user.id) else "/profile?welcome=1")
@@ -686,14 +691,25 @@ def clear_done_todos(user: User = Depends(current_user), db: Session = Depends(g
 FEEDBACK_PAGES = ("/dashboard", "/tracker", "/profile", "/guide", "/applications/")
 
 
-def _email_admins(item: Feedback) -> None:
-    stars = f"{item.rating}/5 stars\n" if item.rating else ""
+def feedback_recipients() -> list[str]:
+    """Every piece of feedback goes to FEEDBACK_EMAIL, plus any admins."""
+    return sorted({e.lower() for e in [config.FEEDBACK_EMAIL, *config.ADMIN_EMAILS] if e})
+
+
+def _email_feedback(item: Feedback) -> None:
+    stars = ("★" * item.rating + "☆" * (5 - item.rating) + f" ({item.rating}/5)\n") if item.rating else ""
+    preview = (item.message or "(no message, rating only)").splitlines()[0][:60]
     body = (
-        f"{item.kind} from {item.email or 'a user'} (page {item.page or '-'})\n{stars}\n{item.message}\n\n"
+        f"New {item.kind.lower()} on Nova\n\n"
+        f"From: {item.email or 'a user'}\n"
+        f"Page: {item.page or '-'}\n"
+        f"{('Rating: ' + stars) if stars else ''}\n"
+        f"{item.message or '(no message, rating only)'}\n\n"
+        f"Reply to this email to answer {item.email or 'them'} directly.\n"
         f"All feedback: {config.BASE_URL}/admin/feedback\n"
     )
-    for to in config.ADMIN_EMAILS:
-        sync.send_mail(to, f"Nova feedback: {item.kind}", body)
+    for to in feedback_recipients():
+        sync.send_mail(to, f"Nova {item.kind.lower()}: {preview}", body, reply_to=item.email or "")
 
 
 @app.post("/feedback")
@@ -716,8 +732,8 @@ def send_feedback(
                     rating=stars, message=message, page=page[:200])
     db.add(item)
     db.commit()
-    if config.ADMIN_EMAILS and config.SMTP_HOST:
-        threading.Thread(target=_email_admins, args=(item,), daemon=True).start()
+    if sync.mail_enabled() and feedback_recipients():
+        threading.Thread(target=_email_feedback, args=(item,), daemon=True).start()
     flash(request, "Thanks for your feedback! It goes straight to the Nova team.")
     return redirect(back)
 
@@ -749,6 +765,95 @@ def resolve_feedback(item_id: int, user: User = Depends(admin_user), db: Session
     item.resolved = not item.resolved
     db.commit()
     return redirect("/admin/feedback")
+
+
+# ---------- admin: who has signed up (private to admins) ----------
+
+SHEET_COLUMNS = ["#", "Email", "Name", "Looking for", "Signed up (UTC)", "Last login (UTC)", "Times logged in",
+                 "Applications recorded", "Profile done"]
+
+
+def _naive(dt):
+    return dt.replace(tzinfo=None) if dt else None
+
+
+def signup_rows(db: Session) -> list[list]:
+    counts = dict(db.execute(
+        select(Application.user_id, func.count()).where(Application.status != "Saved").group_by(Application.user_id)
+    ).all())
+    profiles = {p.user_id: p for p in db.scalars(select(Profile))}
+    rows = []
+    for i, u in enumerate(db.scalars(select(User).order_by(User.created_at, User.id)), start=1):
+        p = profiles.get(u.id)
+        rows.append([i, u.email, (p.full_name if p else "") or "", (p.target_role if p else "") or "",
+                     _naive(u.created_at), _naive(u.last_login_at), u.login_count or 0, counts.get(u.id, 0),
+                     "Yes" if p else "No"])
+    return rows
+
+
+def signups_xlsx(rows: list[list]) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sign-ups"
+    ws.append(SHEET_COLUMNS)
+    for row in rows:
+        ws.append(row)
+    for cell in ws[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="0F1A35")
+    for col, width in zip("ABCDEFGHI", (5, 34, 22, 26, 19, 19, 15, 21, 13)):
+        ws.column_dimensions[col].width = width
+    for r in ws.iter_rows(min_row=2, min_col=5, max_col=6):
+        for cell in r:
+            cell.number_format = "yyyy-mm-dd hh:mm"
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def sheet_link(request: Request) -> str:
+    return f"{config.BASE_URL}/admin/signups.csv?key={config.ADMIN_SHEET_KEY}" if config.ADMIN_SHEET_KEY else ""
+
+
+@app.get("/admin/users")
+def admin_users(request: Request, user: User = Depends(admin_user), db: Session = Depends(get_db)):
+    rows = signup_rows(db)
+    week = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=7)  # stored times are UTC
+    return render(
+        request, "admin_users.html", user=user, rows=rows, total=len(rows),
+        new_week=sum(1 for r in rows if r[4] and r[4] >= week),
+        active_week=sum(1 for r in rows if r[5] and r[5] >= week),
+        with_apps=sum(1 for r in rows if r[7]), sheet_link=sheet_link(request),
+    )
+
+
+@app.get("/admin/users.xlsx")
+def admin_users_xlsx(user: User = Depends(admin_user), db: Session = Depends(get_db)):
+    return Response(
+        signups_xlsx(signup_rows(db)),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="nova-signups-{date.today()}.xlsx"',
+                 "Cache-Control": "no-store"},
+    )
+
+
+@app.get("/admin/signups.csv")
+def admin_signups_feed(key: str = "", db: Session = Depends(get_db)):
+    """Live feed for Excel (Data > From Web). Only works with the secret ADMIN_SHEET_KEY."""
+    if not config.ADMIN_SHEET_KEY or not hmac.compare_digest(key.encode(), config.ADMIN_SHEET_KEY.encode()):
+        raise HTTPException(status_code=404)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(SHEET_COLUMNS)
+    for r in signup_rows(db):
+        w.writerow([v.strftime("%Y-%m-%d %H:%M") if isinstance(v, datetime) else v for v in r])
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
 # ---------- appearance ----------

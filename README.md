@@ -111,8 +111,17 @@ Free Render services sleep after 15 minutes idle, so the first visit after a bre
 ### Read feedback (admins)
 
 Set `ADMIN_EMAILS` to your account's email (comma-separate several). Those accounts get a **Feedback** link in the
-menu that opens `/admin/feedback`, with every review, problem and idea, the average rating, and **Mark resolved**. If SMTP
-is configured, each new piece of feedback is also emailed to them.
+menu that opens `/admin/feedback`, with every review, problem and idea, the average rating, and **Mark resolved**.
+
+**Feedback by email:** set `FEEDBACK_EMAIL` and `RESEND_API_KEY` (a free [Resend](https://resend.com) key; Render's free plan blocks
+SMTP, so SMTP settings only work on paid plans or other hosts) and every piece of feedback is emailed there, and to the admins, with **Reply-To** set to the person who
+sent it, so you can answer by replying. The address stays in the environment only: it is never shown in the app
+and is not in the code.
+
+**Who has signed up (admins only):** the **Users** menu opens `/admin/users`: every account, when they signed up,
+their last login, how many times they've logged in and how many applications they've recorded. **Download Excel
+sheet** gives an `.xlsx`; the private live link (needs `ADMIN_SHEET_KEY`, which Render generates) can be connected
+to Excel with **Data → From Web** so the sheet refreshes itself. Ordinary users never see any of this.
 
 ## Connect Gmail (automatic status updates)
 

@@ -438,7 +438,8 @@ Click the **💬 Feedback** button in the bottom-right corner of any Nova page.
 1. Choose what it is: **🐞 Problem**, **💡 Idea**, **⭐ Review** or **✉️ Other**.
 2. Optionally give Nova a **star rating** (1 to 5).
 3. Write your message. For a problem, include the job site and what you expected to happen.
-4. Click **Send feedback**. It goes straight to the people who run your Nova site.
+4. Click **Send feedback**. It's emailed straight to the people who run your Nova site, who can reply to you by
+   email.
 
 ---
 
