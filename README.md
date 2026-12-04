@@ -119,8 +119,7 @@ sent it, so you can answer by replying. The address stays in the environment onl
 and is not in the code.
 
 **Who has signed up (admins only):** the **Users** menu opens `/admin/users`: every account, when they signed up,
-their last login, how many times they've logged in and how many applications they've recorded. **Download Excel
-sheet** gives an `.xlsx`; the private live link (needs `ADMIN_SHEET_KEY`, which Render generates) can be connected
+their last login, how many times they've logged in and how many applications they've recorded. The private live link (needs `ADMIN_SHEET_KEY`, which Render generates) can be connected
 to Excel with **Data → From Web** so the sheet refreshes itself. Ordinary users never see any of this.
 
 ## Connect Gmail (automatic status updates)

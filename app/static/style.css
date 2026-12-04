@@ -744,3 +744,7 @@ html.js .guide-page[data-os="win"] .os-mac, html.js .guide-page[data-os="mac"] .
 .guide-page[data-os] .os-table img { max-width: 640px; }
 @media (max-width: 560px) { .os-options { grid-template-columns: 1fr; } .os-title { font-size: 1.8rem; } }
 @media print { .os-chooser, .os-bar { display: none !important; } html.js .guide-page:not([data-os]) .guide-body { display: block; } }
+
+/* ---------- admin: users ---------- */
+.nowrap { white-space: nowrap; }
+.users-table th { white-space: nowrap; }

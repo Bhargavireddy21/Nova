@@ -1,13 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Users · Nova{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div>
-    <h1>Who has signed up</h1>
-    <p class="muted">Every account on this Nova site, with when they last logged in. Only admins can open this page.</p>
-  </div>
-  <a class="button" href="/admin/users.xlsx">⬇ Download Excel sheet</a>
-</div>
 <section class="tiles">
   <div class="tile card"><span class="tile-label">Accounts</span><span class="tile-value">{{ total }}</span></div>
   <div class="tile card"><span class="tile-label">New in 7 days</span><span class="tile-value">{{ new_week }}</span></div>
@@ -38,13 +31,13 @@
 
 {% if rows %}
 <div class="table-wrap card">
-<table>
+<table class="users-table">
   <thead><tr>{% for c in ["#", "Email", "Name", "Looking for", "Signed up", "Last login", "Logins", "Applications"] %}<th>{{ c }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for r in rows|reverse %}
     <tr><td>{{ r[0] }}</td><td>{{ r[1] }}</td><td>{{ r[2] or '–' }}</td><td>{{ r[3] or '–' }}</td>
-      <td>{{ r[4].strftime('%b %d, %Y %H:%M') if r[4] else '–' }}</td>
-      <td>{{ r[5].strftime('%b %d, %Y %H:%M') if r[5] else 'never' }}</td><td>{{ r[6] }}</td><td>{{ r[7] }}</td></tr>
+      <td class="nowrap">{{ r[4].strftime('%b %d, %Y') if r[4] else '–' }}<br><span class="muted small">{{ r[4].strftime('%H:%M') if r[4] }}</span></td>
+      <td class="nowrap">{{ r[5].strftime('%b %d, %Y') if r[5] else 'never' }}<br><span class="muted small">{{ r[5].strftime('%H:%M') if r[5] }}</span></td><td>{{ r[6] }}</td><td>{{ r[7] }}</td></tr>
   {% endfor %}
   </tbody>
 </table>
